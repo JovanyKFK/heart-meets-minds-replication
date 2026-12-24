@@ -1,0 +1,1501 @@
+---
+title: "Replication analysis"
+author: "Adeline Lo"
+date: "October 2024"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+rm(list=ls())
+#require(remotes)
+#install_version("rnaturalearth", version = "0.9.1", repos = "http://cran.us.r-project.org")
+pacman::p_load(here,ggplot2,ggpubr,kableExtra,stargazer,estimatr,dotwhisker,cobalt,ggmap,viridis,lmtest,sandwich,car,logr,sassy,textstem) 
+tmp <- file.path(here::here(), "Replication.log")
+lf <- log_open(tmp)
+
+gpal<-gray.colors(n=5, start = 0, end = 0.9, gamma = 2.2, rev = FALSE)
+#First study data "d"
+d<-readRDS(here::here("Data","d.rds"))
+
+#Second study pilot data "pilot"
+pilot<-readRDS(here::here("Data","pilot_data.rds"))
+
+#Third study data "data"
+data<-readRDS(here::here("Data","cleandata.rds"))
+
+alpha=0.05
+nh = 4 #number of total tested hypotheses (H1 through H4) for study 3
+```
+
+
+# Main manuscript
+
+## Create Table 1
+
+Information drawn from below calculations for Table 1 from study 1.
+
+```{r Table1, eval=T, message=F}
+#Refugees admitted 2018 (Actual: true number of refugees admitted to the U.S. in 2018 is 22,491)
+median(d$know_reftotal,na.rm=TRUE)
+#%women and children, % muslim, %christian (Actual:Truth is 50% refugees are women, approximately 42% under age 18. Assuming an even gender breakdown across ages, approximately 70 percent of refugees are women and children. Truth of 70%.; The actual % of refugees who are Muslim is: 16% for 2019 (see https://www.migrationpolicy.org/article/refugees-and-asylees-united-states).;  Truth is 46% refugees Christian and 32% percent Muslim between 2002-2016. )
+round(mean(d$know_prop_refwomen_2,na.rm=TRUE),2)
+round(mean(d$know_ref_mus_numeric,na.rm=TRUE),2)
+round(mean(d$know_ref_christ_numeric,na.rm=TRUE),2)
+#%speak English fluently, %speak some English, %speak no English (Actual: Well or very well: 21.5 percent; Not well: 34.7 percent; Not at all: 43.9 percent)
+round(mean(d$know_prop_refeng_2,na.rm=TRUE),2)
+round(mean(d$know_prop_refeng_3,na.rm=TRUE),2)
+round(mean(d$know_prop_refeng_4,na.rm=TRUE),2)
+#Refugees pay taxes (Actual: Yes)
+round(prop.table(table(d$know_refpaytax)),2)
+#% of terrorist activity (Actual:0)
+round(mean(as.numeric(d$know_refterror_1),na.rm=TRUE), 2)
+#Months of vetting (Actual:18-24)
+round(prop.table(table(d$know_vet)),2)
+#Equal crime likelihood (rel. US citizens) (Actual: Equal)
+round(prop.table(table(d$know_crimes)),2)
+#Origin Countries (Actual: DRC, Burma, Ukraine (2018); Burma, Iraq, Somalia (since 2002))
+head(sort(round(prop.table(table(d$know_refcountry2016_clean)),2),decreasing=T))
+```
+
+## Create Figure 1
+
+Correlation between information error and attitudes/preferences towards refugees from study 1.
+
+```{r Figure1, eval=T, message=F, fig.width=12}
+## Attitudes
+a1<-lm(know_favorref_2 ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+a2<-lm(know_refburden_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+a3<-lm(know_reflosing_natID_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+a4<-lm(know_ref_risk_terror_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+
+#stargazer(a1,a2,a3,a4,
+          #title = "Correlates of Security Errors and Refugee Attitudes",
+          #dep.var.labels   = c("Thermometer","Burden","Terror Risk","Identity Risk"),
+          #font.size = "small",
+          #keep.stat = c("n","adj.rsq"),
+          #model.names = TRUE,
+          #multicolumn = TRUE,
+          #notes = "OLS regression")
+
+##Policy prefs
+p1<-lm(pol_ref_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p2<-lm(support_muslim_ban_numeric_s ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p3<-lm(wouldsubmit_comments_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p4<-lm(pol_refsupport_int_s ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p5<-lm(pol_family_int ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p6<-lm(pol_screening_int ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p7<-lm(pol_priority_int_s ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+
+
+##Behavioral
+b1<-lm(Donate_Description_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+b2<-lm(Donate_Refugee ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+b3<-lm(Donate_Heritage ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+
+
+## plot data
+Type<-rep(c("Attitude","Policy Preference","Behavior"),times=c(4,7,3))
+Variable<-c("Thermometer", "Burden","Lose national identity", "Increase risk terror"
+            ,"Increase refugees", "Support Muslim ban", "Submit comments to Trump", "Time to support","Allow refugees to bring family", "More screening", "Priority given to women/children"
+            ,"Donate pro-refugee", "Donate Refugee Council", "Donate Heritage")
+Coefficient<-c(coef(a1)[2],coef(a2)[2],coef(a3)[2],coef(a4)[2]
+               ,coef(p1)[2],coef(p2)[2],coef(p3)[2],coef(p4)[2],coef(p5)[2],coef(p6)[2],coef(p7)[2]
+               ,coef(b1)[2],coef(b2)[2],coef(b3)[2])
+CI95<-rbind(confint(a1)[2,],confint(a2)[2,],confint(a3)[2,],confint(a4)[2,]
+               ,confint(p1)[2,],confint(p2)[2,],confint(p3)[2,],confint(p4)[2,],confint(p5)[2,],confint(p6)[2,],confint(p7)[2,]
+               ,confint(b1)[2,],confint(b2)[2,],confint(b3)[2,])
+CI90<-rbind(confint(a1,level=0.9)[2,],confint(a2,level=0.9)[2,],confint(a3,level=0.9)[2,],confint(a4,level=0.9)[2,]
+               ,confint(p1,level=0.9)[2,],confint(p2,level=0.9)[2,],confint(p3,level=0.9)[2,],confint(p4,level=0.9)[2,],confint(p5,level=0.9)[2,],confint(p6,level=0.9)[2,],confint(p7,level=0.9)[2,]
+               ,confint(b1,level=0.9)[2,],confint(b2,level=0.9)[2,],confint(b3)[2,])
+
+plotdata<- data.frame(Type=Type,Variable=Variable,Coefficient=Coefficient,CI95L=CI95[,1],CI95H=CI95[,2],CI90L=CI90[,1],CI90H=CI90[,2])
+
+errorAPBcor<-ggplot(plotdata, aes(x = Variable, y = Coefficient, group=Type, color=Type, fill=Type)) + xlab("Outcome variable") + ylab("Estimated coefficient on Error Index (security questions)") +
+        geom_hline(yintercept = 0, lty = 2) +
+        geom_point(aes(x = Variable, 
+                    y = Coefficient)) + 
+        geom_linerange(aes(x = Variable, 
+                     ymin = CI90L,
+                     ymax = CI90H),
+                   lwd = 1) +
+        geom_linerange(aes(x = Variable, 
+                     ymin = CI95L,
+                     ymax = CI95H),
+                   lwd = 1/2) + 
+  theme(axis.text=element_text(size=16), 
+        axis.title=element_text(size=18,face="bold"),
+        plot.title = element_text(size = 18, face = "bold"),
+        legend.title=element_text(size=16),legend.text=element_text(size=15),
+        legend.position="bottom") +
+        ggtitle("Security information error & attitudes/preferences towards refugees") +
+  facet_wrap(~Type, scale="free") +
+        coord_flip()
+
+ggsave(here::here("Figures","errorsecurityAPBcor.pdf"), errorAPBcor, width=15,height=6)
+#errorAPBcor
+log_print(errorAPBcor)
+
+# Create Fig 1 report ------------------------------------------------------------
+sep("Fig 1 plotdata reported")
+log_print(plotdata)
+```
+
+## Create Table 2
+
+Effects of Perspective-Getting with Refugee vs Muslim Refugee Treatments
+From pilot data.
+
+```{r Table2, eval=T, warning=F, message=F}
+
+therm_ols<-lm(refugeethermometer ~ refugee + refugeemuslim, data = pilot[pilot$muslim==0,] )
+#summary(therm_ols)
+
+cap_ols<-lm(refugeecap ~ refugee + refugeemuslim, data = pilot[pilot$muslim==0,] )
+#summary(cap_ols)
+
+letter_ols<-lm(refugeeletter ~ refugee + refugeemuslim, data = pilot[pilot$muslim==0,] )
+#summary(letter_ols)
+
+stargazer(therm_ols, cap_ols, letter_ols, se = starprep(therm_ols, cap_ols, letter_ols), type="latex"
+          ,title="Effects of Perspective-Getting with Refugee vs. Muslim Refugee Treatments"
+          ,dep.var.labels = c("Thermometer","Refugee Cap", "Letter Intent")
+          ,covariate.labels = c("Refugee Treatment","Muslim Refugee Treatment","Constant")
+          ,digits=2, keep.stat = c("n")
+          )
+# Create Table 2 report ------------------------------------------------------------
+sep("Table 2 reported")
+log_print(stargazer(therm_ols, cap_ols, letter_ols, se = starprep(therm_ols, cap_ols, letter_ols), type="latex"
+          ,title="Effects of Perspective-Getting with Refugee vs. Muslim Refugee Treatments"
+          ,dep.var.labels = c("Thermometer","Refugee Cap", "Letter Intent")
+          ,covariate.labels = c("Refugee Treatment","Muslim Refugee Treatment","Constant")
+          ,digits=2, keep.stat = c("n")
+          ))
+```
+
+## Create Figure 2
+
+Treatment Effects on Misperception Outcomes.
+
+From third study.
+
+```{r Figure2, eval=T, warning=F, message=F}
+
+## Plot for Effects on Getting the Vetting Question Correct (update_refugeevet3); update answer: update_refugeevet2
+correct_all_treatment_ols<-estimatr::lm_robust(update_refugeevet3 ~ Info + PG + PGInfo, data = data, se_type="HC1")
+#summary(correct_all_treatment_ols)
+term<-c("Info", "PG","PG-Info")
+estimate<-correct_all_treatment_ols$coefficients[2:4]
+std.error<-correct_all_treatment_ols$std.error[2:4] 
+statistic<-correct_all_treatment_ols$statistic[2:4]
+p.value<-correct_all_treatment_ols$p.value[2:4]
+correct_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+
+correct_plot<-dotwhisker::dwplot(correct_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1),color="black") + 
+  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Correct Vetting Answer") + 
+  scale_x_continuous("Treatment Effect",limits = c(-.05, .6)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+correct_plot
+
+## Plot for Effects on Updating Vetting Answer to Something More Correct
+update_all_treatment_ols<-estimatr::lm_robust(update_refugeevet2 ~ Info + PG + PGInfo, data = data, se_type="HC1")
+#summary(update_all_treatment_ols)
+term<-c("Info", "PG","PG-Info")
+estimate<-update_all_treatment_ols$coefficients[2:4]
+std.error<-update_all_treatment_ols$std.error[2:4]
+statistic<-update_all_treatment_ols$statistic[2:4]
+p.value<-update_all_treatment_ols$p.value[2:4]
+
+update_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+
+update_plot<-dotwhisker::dwplot(update_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) + 
+  theme_bw() + #geom_point(size = 3, shape = 16) +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Update Vetting Answer") + 
+  scale_x_continuous("Treatment Effect",limits = c(-.02, 1)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+update_plot
+
+info_outcome_plots<-ggarrange(correct_plot,update_plot,ncol=2,nrow=1)
+#info_outcome_plots
+ggsave(here::here("Figures","info_outcome_coef_plots.jpg"),info_outcome_plots, scale = 1, width = 12, height = 5, units = "in", dpi = 500)
+
+log_print(info_outcome_plots)
+
+# Create Fig 2 report ------------------------------------------------------------
+sep("Fig 2 plotdata reported")
+log_print(correct_plot_data)
+log_print(update_plot_data)
+```
+
+## Create Figure 3
+
+Treatment Effects on Inclusion Outcomes. 
+
+From third study.
+
+```{r Figure3, eval=T, warning=F, message=F}
+
+## Plot for Effects on Thermometer
+thermometer_all_treatment_ols<-estimatr::lm_robust(refugeethermometer ~ Info + PG + PGInfo, data = data, se_type="HC1")
+#summary(thermometer_all_treatment_ols)
+term<-c("Info", "PG","PG-Info")
+estimate<-thermometer_all_treatment_ols$coefficients[2:4]
+std.error<-thermometer_all_treatment_ols$std.error[2:4]
+statistic<-thermometer_all_treatment_ols$statistic[2:4]
+p.value<-thermometer_all_treatment_ols$p.value[2:4]
+thermometer_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+thermometer_plot<-dotwhisker::dwplot(thermometer_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) + 
+  theme_bw() + #geom_point(size = 3, shape = 16) +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Thermometer") + 
+  scale_x_continuous("Treatment Effect",limits = c(-3, 8)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#thermometer_plot
+
+## Plot for Effects on Refugee Cap
+cap_all_treatment_ols<-estimatr::lm_robust(refugeecap ~ Info + PG + PGInfo, data = data, se_type="HC1")
+#summary(cap_all_treatment_ols)
+term<-c("Info", "PG","PG-Info")
+estimate<-cap_all_treatment_ols$coefficients[2:4]
+std.error<-cap_all_treatment_ols$std.error[2:4]
+statistic<-cap_all_treatment_ols$statistic[2:4]
+p.value<-cap_all_treatment_ols$p.value[2:4]
+cap_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+cap_plot<-dotwhisker::dwplot(cap_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) + 
+  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Refugee Cap") + 
+  scale_x_continuous("Treatment Effect",limits = c(-0.15, 0.15)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#cap_plot
+#check 90% CI
+estimate+(qnorm(0.95)*std.error)
+estimate-(qnorm(0.95)*std.error)
+## Plot for Effects on Letter Intention
+letter_all_treatment_ols<-estimatr::lm_robust(refugeeletter_orig ~ Info + PG + PGInfo, data = data, se_type="HC1")
+summary(letter_all_treatment_ols)
+term<-c("Info", "PG","PG-Info")
+estimate<-letter_all_treatment_ols$coefficients[2:4]
+std.error<-letter_all_treatment_ols$std.error[2:4]
+statistic<-letter_all_treatment_ols$statistic[2:4] 
+p.value<-letter_all_treatment_ols$p.value[2:4] 
+letter_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+letter_plot<-dotwhisker::dwplot(letter_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) + 
+  theme_bw() + #geom_point(size = 3, shape = 16) +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Letter Intent") + 
+  scale_x_continuous("Treatment Effect",limits = c(-0.05, 0.12)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#letter_plot
+
+#together
+inclusion_outcome_plots<-ggarrange(thermometer_plot,cap_plot,letter_plot,ncol=3,nrow=1)
+ggsave(here::here("Figures","inclusion_outcome_coef_plots.jpg"),inclusion_outcome_plots, scale = 1, width = 12, height = 5, units = "in", dpi = 500)
+log_print(inclusion_outcome_plots)
+
+# Create Fig 3 report ------------------------------------------------------------
+sep("Fig 3 plotdata reported")
+log_print(thermometer_plot_data)
+log_print(cap_plot_data)
+log_print(letter_plot_data)
+```
+
+## Create Figure 4
+
+Comparing Effects of Info and PG-Info on Misperception Outcomes.
+
+From third study.
+
+```{r Figure4, eval=T, warning=F, message=F}
+# PGInfo vs. Info: Correct Vetting Answer
+correct_pginfo_info_ols<-estimatr::lm_robust(update_refugeevet3 ~ PGInfo, data = data[data$Treatment=="Info"|data$Treatment=="PGInfo",],se_type="HC1")
+summary(correct_pginfo_info_ols)
+term<-c("PG-Info")
+estimate<-correct_pginfo_info_ols$coefficients[2]
+std.error<-correct_pginfo_info_ols$std.error[2]
+statistic<-correct_pginfo_info_ols$statistic[2]
+p.value<-correct_pginfo_info_ols$p.value[2]
+pginfo_info_correct_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_info_correct_plot<-dotwhisker::dwplot(pginfo_info_correct_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) + 
+  theme_bw() + 
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Correct Vetting Answer") + 
+  scale_x_continuous("Treatment Effect",limits = c(-0.5, 0.5)) + theme(panel.spacing = unit(1, "lines")) + 
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#pginfo_info_correct_plot
+
+# PGInfo vs. Info: Updated Vetting Answer
+update_pginfo_info_ols<-estimatr::lm_robust(update_refugeevet2 ~ PGInfo, data = data[data$Treatment=="Info"|data$Treatment=="PGInfo",],se_type="HC1")
+summary(update_pginfo_info_ols)
+term<-c("PG-Info")
+estimate<- update_pginfo_info_ols$coefficients[2] 
+std.error<- update_pginfo_info_ols$std.error[2] 
+statistic<- update_pginfo_info_ols$statistic[2] 
+p.value<- update_pginfo_info_ols$p.value[2] 
+pginfo_info_update_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_info_update_plot<-dotwhisker::dwplot(pginfo_info_update_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) + 
+  theme_bw() + 
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Updated Vetting Answer") + 
+  scale_x_continuous("Treatment Effect",limits = c(-0.5, 0.5)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#pginfo_info_update_plot
+
+
+info_interact_plots<-ggarrange(pginfo_info_correct_plot,pginfo_info_update_plot,ncol=2,nrow=1)
+ggsave(here::here("Figures","info_interact_coef_plots.jpg"),info_interact_plots, scale = 1, width = 12, height = 5, units = "in", dpi = 500)
+log_print(info_interact_plots)
+
+# Create Fig 4 report ------------------------------------------------------------
+sep("Fig 4 plotdata reported")
+log_print(pginfo_info_correct_plot_data)
+log_print(pginfo_info_update_plot_data)
+```
+
+## Create Figure 5
+
+Comparing Effects of PG and PG-Info on Inclusion Outcomes.
+
+From third study.
+
+```{r Figure5, eval=T, warning=F, message=F}
+# PGInfo vs. PG: Thermometer
+thermometer_pginfo_pg_ols<-estimatr::lm_robust(refugeethermometer ~ PGInfo, data = data[data$Treatment=="PG"|data$Treatment=="PGInfo",], se_type="HC1")
+summary(thermometer_pginfo_pg_ols)
+term<-c("PG-Info")
+estimate<-thermometer_pginfo_pg_ols$coefficients[2]
+std.error<-thermometer_pginfo_pg_ols$std.error[2]
+statistic<-thermometer_pginfo_pg_ols$statistic[2]
+p.value<-thermometer_pginfo_pg_ols$p.value[2]
+pginfo_pg_therm_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_pg_therm_plot<-dotwhisker::dwplot(pginfo_pg_therm_plot_data, dot_args = list(size = 2.5)
+  ,whisker_args = list(size = 1)) + theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) + ggtitle("Thermometer") + 
+  scale_x_continuous("Treatment Effect",limits = c(-3, 3)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#pginfo_pg_therm_plot
+
+# PGInfo vs. PG: Cap
+cap_pginfo_pg_ols<-estimatr::lm_robust(refugeecap ~ PGInfo, data = data[data$Treatment=="PG"|data$Treatment=="PGInfo",], se_type="HC1")
+summary(cap_pginfo_pg_ols)
+term<-c("PG-Info")
+estimate<-cap_pginfo_pg_ols$coefficients[2]
+std.error<-cap_pginfo_pg_ols$std.error[2]
+statistic<-cap_pginfo_pg_ols$statistic[2]
+p.value<-cap_pginfo_pg_ols$p.value[2]
+pginfo_pg_cap_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_pg_cap_plot<-dotwhisker::dwplot(pginfo_pg_cap_plot_data, dot_args = list(size = 2.5)
+  ,whisker_args = list(size = 1)) +  theme_bw() + 
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) + ggtitle("Refugee Cap") + 
+  scale_x_continuous("Treatment Effect",limits = c(-.1, .1)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#pginfo_pg_cap_plot
+
+
+# PGInfo vs. PG: Letter Intent
+letter_pginfo_pg_ols<-estimatr::lm_robust(refugeeletter_orig ~ PGInfo, data = data[data$Treatment=="PG"|data$Treatment=="PGInfo",], se_type="HC1")
+summary(letter_pginfo_pg_ols)
+term<-c("PG-Info")
+estimate<-letter_pginfo_pg_ols$coefficients[2]
+std.error<-letter_pginfo_pg_ols$std.error[2]
+statistic<-letter_pginfo_pg_ols$statistic[2]
+p.value<-letter_pginfo_pg_ols$p.value[2]
+pginfo_pg_letter_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_pg_letter_plot<-dotwhisker::dwplot(pginfo_pg_letter_plot_data, dot_args = list(size = 2.5)
+  ,whisker_args = list(size = 1)) + theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) + ggtitle("Letter Intent") + 
+  scale_x_continuous("Treatment Effect",limits = c(-.1, .1)) + theme(panel.spacing = unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+#pginfo_pg_letter_plot
+
+pg_interact_plots<-ggarrange(pginfo_pg_therm_plot,pginfo_pg_cap_plot,pginfo_pg_letter_plot,ncol=3,nrow=1)
+ggsave(here::here("Figures","pg_interact_coef_plots.jpg"),pg_interact_plots, scale = 1, width = 12, height = 5, units = "in", dpi = 500)
+log_print(pg_interact_plots)
+
+# Create Fig 5 report ------------------------------------------------------------
+sep("Fig 5 plotdata reported")
+log_print(pginfo_pg_therm_plot_data)
+log_print(pginfo_pg_cap_plot_data)
+log_print(pginfo_pg_letter_plot_data)
+```
+
+# SI
+
+## Table A.1: Study 1 Summary Statistics
+
+```{r TableA.1, eval=T, warning=F, message=F}
+dt<-data.frame(Variable=c("Age","Proportion Female","Proportion Educ HS or Less","Proportion Republican","Proportion Democrat","Proportion White", "Proportion African American","Proportion Latino")
+               ,Mean=c(mean(d$Age,na.rm=T),sum(d$gender=="Female",na.rm=TRUE)/sum(!is.na(d$gender)),sum(d$educ_int==0|d$educ_int==1,na.rm=T)/sum(!is.na(d$educ_int)),sum(d$partyid2=="Republican",na.rm=T)/sum(!is.na(d$partyid2)),sum(d$partyid2=="Democrat",na.rm=T)/sum(!is.na(d$partyid2)),sum(d$race=="White",na.rm=T)/sum(!is.na(d$race)),sum(d$race=="African American",na.rm=T)/sum(!is.na(d$race)),sum(d$latino=="Yes",na.rm=T)/sum(!is.na(d$latino)))
+               ,N=c(sum(!is.na(d$Age)),sum(!is.na(d$gender)),sum(!is.na(d$educ_int)),rep(sum(!is.na(d$partyid2)),2),rep(sum(!is.na(d$race)),2),sum(!is.na(d$latino))))
+dt$Mean<-round(dt$Mean,3)
+kbl(dt, booktabs = T, caption="Study 1 Summary Statistics", "latex") 
+```
+
+## Table A.2: Study 2 Summary Statistics
+
+```{r TableA.2, eval=T, warning=F, message=F}
+dt<-data.frame(Variable=c("Age","Proportion Female","Proportion Educ HS or Less","Proportion Republican","Proportion Democrat","Proportion White", "Proportion African American","Proportion Latino")
+               ,Mean=c(mean(pilot$age,na.rm=T),sum(pilot$gender==1,na.rm=TRUE)/sum(!is.na(pilot$gender)),sum(pilot$Education=="High school degree or equivalent (e.g. GED)"|pilot$Education=="Less than a high school diploma",na.rm=T)/sum(!is.na(pilot$Education)),sum(pilot$Partisanship=="Republican",na.rm=T)/sum(!is.na(pilot$Partisanship)),sum(pilot$Partisanship=="Democrat",na.rm=T)/sum(!is.na(pilot$Partisanship)),sum(pilot$Ethnicity=="White",na.rm=T)/sum(!is.na(pilot$Ethnicity)),sum(pilot$Ethnicity=="Black or African American",na.rm=T)/sum(!is.na(pilot$Ethnicity)),sum(pilot$Ethnicity=="Hispanic or Latino",na.rm=T)/sum(!is.na(pilot$Ethnicity)))
+               ,N=c(sum(!is.na(pilot$age)),sum(!is.na(pilot$gender)),sum(!is.na(pilot$Education)),rep(sum(!is.na(pilot$Partisanship)),2),rep(sum(!is.na(pilot$Ethnicity)),3)))
+dt$Mean<-round(dt$Mean,2)
+kbl(dt, booktabs = T, caption="Study 2 Summary Statistics", "latex") 
+```
+
+## Table A.3: Study 3 Summary Statistics
+
+```{r TableA.3, eval=T, warning=F, message=F}
+dt<-data.frame(Variable=c("Age","Proportion Female","Proportion Educ HS or Less","Proportion Republican","Proportion Democrat","Proportion White", "Proportion African American","Proportion Latino")
+               ,Mean=c(mean(data$age_numeric,na.rm=T),sum(data$gender=="Female",na.rm=TRUE)/sum(!is.na(data$gender)),sum(data$education=="High school degree or equivalent (e.g. GED)"|data$education=="Less than a high school diploma",na.rm=T)/sum(!is.na(data$education)),sum(data$party=="Republican",na.rm=T)/sum(!is.na(data$party)),sum(data$party=="Democrat",na.rm=T)/sum(!is.na(data$party)),sum(data$ethnicity_lucid=="White",na.rm=T)/sum(!is.na(data$ethnicity_lucid)),sum(data$ethnicity_lucid=="Black, or African American",na.rm=T)/sum(!is.na(data$ethnicity_lucid)),sum(data$hispanic_lucid1==1,na.rm=T)/sum(!is.na(data$hispanic_lucid1)))
+               ,N=c(sum(!is.na(data$age_numeric)),sum(!is.na(data$gender)),sum(!is.na(data$education)),rep(sum(!is.na(data$party)),2),rep(sum(!is.na(data$ethnicity_lucid)),2),sum(!is.na(data$hispanic_lucid1))))
+dt$Mean<-round(dt$Mean,2)
+kbl(dt, booktabs = T, caption="Study 3 Summary Statistics", "latex") 
+```
+
+## Figure A.1: Study 2 Balance
+
+```{r FigureA.1, eval=T, warning=F, message=F}
+covs <- subset(pilot, select = c(age, gender, Education, Partisanship, Ethnicity))
+#bal.tab(covs, treat = as.factor(pilot$information_treatment))
+
+info_arms_balance<- love.plot(information_treatment ~ age + gender + Education + Partisanship + Ethnicity
+                              , data = pilot, var.order = "unadjusted", binary = "std", abs = TRUE
+                              , colors = c("gray20"), alpha=0.5, shapes = c("triangle"),stars = "std", grid=T
+                              , line = F, limits=c(-2,2)) + ggtitle("Across Information arms") + theme(legend.position = "none") 
+
+pt_arms_balance<-love.plot(pt_treatment ~ age + gender + Education + Partisanship +
+              Ethnicity,
+          data = pilot, var.order = "unadjusted", binary = "std", abs = TRUE, colors = c("gray20"), alpha=0.5,
+          shapes = c("triangle"),stars = "std", grid=T, line = F, limits=c(-2,2)) + ggtitle("Across PT arms") + theme(legend.position = "none")
+
+balance2plot<-ggarrange(info_arms_balance,pt_arms_balance, nrow = 1, ncol = 2)
+## save study2_balance.pdf 8x12
+ggsave(here::here("Figures","study2_balance.pdf"),balance2plot, scale = 1, width = 12, height = 8, units = "in", dpi = 500)
+```
+
+## Figure A.2: Study 3 Balance
+
+```{r FigureA.2, eval=T, warning=F, message=F}
+#combine some categories ethnicity so easier for the figure
+data$ethnicity_lucid2<-ifelse(data$ethnicity_lucid=="Asian *** Chinese"|data$ethnicity_lucid=="Asian *** Japanese"|data$ethnicity_lucid=="Asian *** Other"|data$ethnicity_lucid=="Asian *** Asian Indian"|data$ethnicity_lucid=="Asian *** Filipino"|data$ethnicity_lucid=="Asian *** Korean"|data$ethnicity_lucid=="Asian *** Vietnamese","Asian",ifelse(data$ethnicity_lucid=="Pacific Islander *** Native Hawaiian"|data$ethnicity_lucid=="Pacific Islander *** Samoan"|data$ethnicity_lucid=="Pacific Islander *** Guamanian"|data$ethnicity_lucid=="Pacific Islander *** Other Pacific Islander","Pacific Islander",data$ethnicity_lucid))
+covs <- subset(data, select = c(age_numeric, gender, education, party, ethnicity_lucid2, hispanic_lucid1))
+
+arms_balance<- love.plot(Treatment ~ age_numeric + gender + education + party +  ethnicity_lucid2 + hispanic_lucid1,
+          data = data, 
+          var.order = "unadjusted", binary = "std",
+          abs = TRUE, colors = c("gray20"), alpha=0.5,
+          shapes = c("triangle"),stars = "std", grid=T,
+          line = F, limits=c(-2,2)) + ggtitle("") + theme(legend.position = "none") 
+
+## save study3_balance.pdf
+ggsave(here::here("Figures","study3_balance.pdf"),arms_balance, scale = 1, width = 8, height = 9, units = "in", dpi = 500)
+```
+
+## Figure A.3: Priors about refugee age and gender
+
+```{r FigureA.3, eval=T, warning=F, message=F}
+pdf(file = here::here("Figures","womenandchildren.pdf"), width = 7, height = 5)
+hist(d$know_prop_refwomen_2,freq=FALSE,col=gpal[1],xlab="Percentage of refugees women or children",ylab="Probability density",main="Respondent prior on \n% refugees entering US as women/children",density=50)
+abline(v=mean(d$know_prop_refwomen_2,na.rm=TRUE),col="red",lty=2)
+text(x=mean(d$know_prop_refwomen_2,na.rm=TRUE)-6, y=0.018, label=round(mean(d$know_prop_refwomen_2,na.rm=TRUE),2),col="red")
+abline(v=70,col=gpal[1],lty=1,lwd=2)
+text(x=80,y=0.0195,label="Truth: 70")
+dev.off()
+```
+
+
+## Figure A.4: Priors about refugee religion
+
+```{r FigureA.4, eval=T, warning=F, message=F}
+pdf(file = here::here("Figures","religion.pdf"), width = 7, height = 5)
+par(mfrow=c(2,1))
+par(mar=c(0,5,3,3))
+barplot(prop.table(table(d$know_ref_mus)),
+        names.arg=c("0-10","10-20","20-30","30-40","40-50","50-60","60-70","70-80","80-90","90-100"),
+        main="Top: % Muslim \n Bottom: % Christian",
+        col=gpal[1],xlab="",xaxt="n",las=1,ylab="Proportion",ylim=c(0,0.5),cex.names=0.7,density=30)
+abline(v=3.56,col="red",lty=2)
+text(x=5,y=0.3,labels=paste("Mean:\n",round(mean(d$know_ref_mus_numeric,na.rm=TRUE),2),"%",sep=""),col="red")
+#truth
+text(x=7,y=0.3,labels="Truth:\n 32%",col="red")
+par(mar=c(5,5,0,3))
+barplot(prop.table(table(d$know_ref_christ)),
+        names.arg=c("0-10","10-20","20-30","30-40","40-50","50-60","60-70","70-80","80-90","90-100"),main=""
+        ,col=gpal[1],xlab="% refugees in religion",ylab="Proportion",ylim=c(0.5,0),las=1,cex.names=0.7,density=60)
+abline(v=4,col="red",lty=2)
+text(x=5.2,y=0.3,labels=paste("Mean:\n",round(mean(d$know_ref_christ_numeric,na.rm=TRUE),2),"%",sep=""),col="red")
+#truth
+text(x=7,y=0.3,labels="Truth:\n 46%",col="red")
+dev.off()
+```
+
+## Figure A.5: Priors about English fluency
+
+```{r FigureA.5, eval=T, warning=F, message=F}
+pdf(file = here::here("Figures","english.pdf"), width = 9, height = 5)
+par(mfrow=c(1,3))
+hist(d$know_prop_refeng_2,freq=FALSE,col=gpal[1],xlab="% speak English fluently",ylab="Probability density", ylim=c(0,0.05),main="",density=60)
+abline(v=21.5,col=gpal[2],lty=1,lwd=2)
+abline(v=mean(d$know_prop_refeng_2,na.rm=TRUE),col="red",lty=2)
+hist(d$know_prop_refeng_3,freq=FALSE,col=gpal[1],xlab="% speak broken English",ylab="Probability density", ylim=c(0,0.05),main="",density=60)
+abline(v=34.7,col=gpal[2],lty=1,lwd=2)
+abline(v=mean(d$know_prop_refeng_3,na.rm=TRUE),col="red",lty=2)
+hist(d$know_prop_refeng_4,freq=FALSE,col=gpal[1],xlab="% speak no English",ylab="Probability density", ylim=c(0,0.05),main="",density=60)
+abline(v=43.9,col=gpal[2],lty=1,lwd=2)
+abline(v=mean(d$know_prop_refeng_4,na.rm=TRUE),col="red",lty=2)
+par(oma=c(0,0,2,0))
+title("Respondent prior on English level of refugees" , outer=TRUE)
+dev.off()
+```
+
+## Figure A.6: Priors about terrorist activity
+
+```{r FigureA.6, eval=T, warning=F, message=F}
+pdf(file = here::here("Figures","terrorism.pdf"), width = 9, height = 5)
+hist(as.numeric(d$know_refterror_1),freq=FALSE,col=gpal[1],xlab="% terrorist activity",ylab="Probability density",main="Prior on % terrorist activity\n conducted by refugees",ylim=c(0,0.05),density=60)
+abline(v=mean(as.numeric(d$know_refterror_1),na.rm=TRUE),col="red",lty=2)
+text(x=mean(as.numeric(d$know_refterror_1),na.rm=TRUE)+8,y=0.03,label=paste("Mean:\n ",round(mean(d$know_refterror_1,na.rm=TRUE),2),"%",sep=""),col="red")
+abline(v=mean(as.numeric(d$know_refterror_1),na.rm=TRUE)-sd(as.numeric(d$know_refterror_1),na.rm=TRUE),col=gpal[3],lty=2)
+abline(v=mean(as.numeric(d$know_refterror_1),na.rm=TRUE)+sd(as.numeric(d$know_refterror_1),na.rm=TRUE),col=gpal[3],lty=2)
+dev.off()
+```
+
+## Figure A.7: Priors about time spent on vetting
+
+```{r FigureA.7, eval=T, warning=F, message=F}
+pdf(file = here::here("Figures","vetting.pdf"), width = 9, height = 5)
+temp<-prop.table(table(d$know_vet))
+barplot(temp[c(7,3,5,1,2,4,6)],names.arg=c("None", "2-6","6-12","12-18", "18-24", "24-36s", "36+"),col=gpal[1],xlab=" ",ylab="Proportion",main="Prior on months of vetting\n for refugees",ylim=c(0,0.25),cex.names=0.8,las=2,density=60)
+text(x=4.5,y=0.2,label="Truth:\n 18-24 months")
+dev.off()
+```
+
+## Figure A.8: Priors about relative criminal activity
+
+```{r FigureA.8, eval=T, warning=F, message=F}
+pdf(file = here::here("Figures","crime.pdf"), width = 7, height = 5)
+temp<-prop.table(table(d$know_crimes))
+barplot(temp[c(3,1,2)],names.arg=c("More likely","Equally likely","Less likely"),col=gpal[1],xlab=" ",ylab="Proportion",main="Prior on: likelihood of refugees\n to commit serious crimes compared to US citizens",ylim=c(0,0.75),density=60)
+text(x=1.75,y=0.58,label="Truth: Equally Likely")
+dev.off()
+```
+
+## Figure A.9: Priors about sending countries
+
+**Issue with rnaturalearth**
+
+```{r FigureA.9, eval=F, warning=F, message=F}
+library(rnaturalearth) #may need install.packages("rnaturalearthdata") as well
+where.refugee <-data.frame(country=names(table(d$know_refcountry2016_clean)),X1=as.vector(table(d$know_refcountry2016_clean)))
+world <- rnaturalearth::ne_countries(scale = "medium", returnclass = "sf")
+countryname<-data.frame(sovereignt=world$sovereignt)
+join <- dplyr::left_join(countryname, where.refugee, by = c('sovereignt' = 'country'))
+world$Count<-join$X1
+world$Count[is.na(world$Count)]<-0#code NAs as zeros -- no counts
+world$`Actual Top Refugee Sending Country`<-as.factor(ifelse(world$sovereignt=="Democratic Republic of the Congo"|world$sovereignt=="Syria"|world$sovereignt=="Myanmar","Yes","No"))
+#create another variable Count_Category
+world$Reported_Count_Category<-ifelse(world$Count<5&world$Count>0, "Between 1 and 5", ifelse(world$Count>=5&world$Count<10, "Between 5 and 10", ifelse(world$Count>=10&world$Count<20,"Between 10 and 20",ifelse(world$Count>=20&world$Count<50,"Between 20 and 50",ifelse(world$Count>50,"50+",0)))))
+#relevel
+world$Reported_Count_Category<-factor(world$Reported_Count_Category,levels = c("0", "Between 1 and 5", "Between 5 and 10","Between 10 and 20","Between 20 and 50","50+"))
+#-------------------------------------------
+# PLOT 
+# - blue highlight for TOP 3 Refugee Sending
+# - fill value corresponds to count country
+#-------------------------------------------
+# Col Ver
+top3map <-ggplot(data = world) +
+  #geom_sf(aes(fill = Count)) +
+  geom_sf(aes(color = `Actual Top Refugee Sending Country`, fill = Count),linewidth=0.55) +
+  scale_color_manual(values = c('Yes' = 'firebrick1', 'No' = "gray"),labels = c('Yes' = 'Top 3'), breaks = c('Yes')) +
+  scale_fill_viridis_c(alpha=0.7,begin=0.2,end=1.0,option = "plasma",direction=-1)+
+    theme_bw()+
+    #xlab("Longitude") + ylab("Latitude") +
+    ggtitle("Where people think refugees come from", subtitle = "")
+top3map
+ggsave(top3map,file=here::here("Figures","map.pdf"),width=6,height=5)
+```
+
+## Study 1
+
+### Table A.4: Correlates of Security Errors and Refugee Attitudes 
+
+```{r TableA.4, eval=T, warning=F, message=F}
+## Attitudes
+a1<-lm(know_favorref_2 ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+a2<-lm(know_refburden_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+a3<-lm(know_reflosing_natID_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+a4<-lm(know_ref_risk_terror_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+
+stargazer(a1,a2,a3,a4,
+          title = "Correlates of Security Errors and Refugee Attitudes",
+          dep.var.labels   = c("Thermometer","Burden","Terror Risk","Identity Risk"), 
+          font.size = "small",
+          keep.stat = c("n","adj.rsq"),
+          model.names = TRUE,
+          multicolumn = TRUE,
+          notes = "OLS regression") 
+```
+
+### Table A.5: Correlates of Security Errors and Views of Refugee Policies 
+
+```{r TableA.5, eval=T, warning=F, message=F}
+##Policy prefs
+p1<-lm(pol_ref_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p2<-lm(support_muslim_ban_numeric_s ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p3<-lm(wouldsubmit_comments_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p4<-lm(pol_refsupport_int_s ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p5<-lm(pol_family_int ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p6<-lm(pol_screening_int ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+p7<-lm(pol_priority_int_s ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+
+stargazer(p1,p2,p3,p4,p5,p6,p7,
+          title = "Correlates of Security Errors and Views of Refugee Policies",
+          dep.var.labels   = c("Support Time","Muslim Ban","Comments","Increase","Family","Screening","Priority"),
+          covariate.labels = c("Security Error","Is Immigrant","Empathy Battery","Male","Other Gender","African American","Alaska Native","American Indian","Asian","Native Hawaiian","Other Race", "Pacific Islander", "Associates degree (2-year college)","Bachelors degree","High school graduate","Post-graduate degree","Some college, but no degree","Democrat","Republican","Trump Approval1","Region: Northeast", "Region: South","Region: West","Constant"),
+          font.size = "small",
+          keep.stat = c("n","adj.rsq"),
+          model.names = TRUE,
+          multicolumn = TRUE,
+          notes = "OLS regression") 
+```
+
+### Table A.6: Correlates of Security Errors and Refugee Behaviors 
+
+```{r TableA.6, eval=T, warning=F, message=F}
+##Behavioral
+b1<-lm(Donate_Description_numeric ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+b2<-lm(Donate_Refugee ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+b3<-lm(Donate_Heritage ~ errorsecurity.index + isimmigrant2 + empathybattery_s + gender + race + educ + partyid2 + trumpapproval1 + state_region, data=d)
+
+stargazer(b1,b2,b3,
+          title = "Correlates of Security Errors and Pro-Refugee Behaviors",
+          dep.var.labels   = c("Donate Pro-Refugee","Donate Refugee Council","Donate Heritage"),
+          covariate.labels = c("Security Error","Is Immigrant","Empathy Battery","Male","Other Gender","African American","Alaska Native","American Indian","Asian","Native Hawaiian","Other Race", "Pacific Islander", "Associates degree (2-year college)","Bachelors degree","High school graduate","Post-graduate degree","Some college, but no degree","Democrat","Republican","Trump Approval","Region: Northeast", "Region: South","Region: West","Constant"),
+          font.size = "small",
+          keep.stat = c("n","adj.rsq"),
+          model.names = TRUE,
+          multicolumn = TRUE,
+          notes = "OLS regression") 
+```
+
+## Study 2
+
+### Table A.7: Effects of Perspective-Getting Treatments in Pilot Study 
+
+```{r TableA.7, eval=T, warning=F, message=F}
+# Perspective Getting Treatments 
+correct<-lm(vet_correct ~ refugee + refugeemuslim + muslim, data = pilot)
+update<-lm(update ~ refugee + refugeemuslim + muslim, data = pilot)
+therm<-lm(refugeethermometer ~ refugee + refugeemuslim + muslim, data = pilot)
+cap<-lm(refugeecap ~ refugee + refugeemuslim + muslim, data = pilot)
+letter<-lm(refugeeletter ~ refugee + refugeemuslim + muslim, data = pilot)
+
+stargazer(correct,update,therm,cap,letter,
+          se = starprep(correct, update, therm, cap, letter), 
+          title = "Effects of Perspective-Getting Treatments in Pilot Study",
+          digits = 2,
+          dep.var.labels=c("Vetting Correct","Vetting Update","Thermometer","Refugee Cap","Letter Intent"),
+          covariate.labels=c("Refugee Treatment","Muslim Refugee Treatment","Muslim Treatment","Constant"),
+          font.size = "small", keep.stat = c("n"),
+          notes = "OLS regression of outcomes on Refugee, Muslim Refugee, and Muslim treatments.")
+
+```
+
+### Table A.8: Effects of Info Treatment in Pilot Study 
+
+```{r TableA.8, eval=T, warning=F, message=F}
+# Information Treatments
+correct<-lm(vet_correct ~ information_treatment, data = pilot)
+update<-lm(update ~ information_treatment, data = pilot)
+therm<-lm(refugeethermometer ~ information_treatment, data = pilot)
+cap<-lm(refugeecap ~ information_treatment, data = pilot)
+letter<-lm(refugeeletter ~ information_treatment, data = pilot)
+
+stargazer(correct,update,therm,cap,letter,
+          se = starprep(correct, update, therm, cap, letter), 
+          title = "Effects of Info Treatments in Pilot Study",
+          digits = 2,
+          dep.var.labels=c("Vetting Correct","Vetting Update","Thermometer","Refugee Cap","Letter Intent"),
+          covariate.labels=c("Info Treatment","Constant"),
+          font.size = "small", keep.stat = c("n"),
+          notes = "OLS regression of outcomes on Information treatment.")
+```
+
+### Table A.9: Interacting Info and Perspective-Getting Treatments in Pilot Study 
+
+
+```{r TableA.9, eval=T, warning=F, message=F}
+# Interacting Treatments
+correct<-lm(vet_correct ~ information_treatment + refugee + information_treatment:refugee + refugeemuslim + information_treatment:refugeemuslim + muslim + information_treatment:muslim, data = pilot)
+update<-lm(update ~ information_treatment + refugee + information_treatment:refugee + refugeemuslim + information_treatment:refugeemuslim + muslim + information_treatment:muslim, data = pilot)
+therm<-lm(refugeethermometer ~ information_treatment + refugee + information_treatment:refugee + refugeemuslim + information_treatment:refugeemuslim + muslim + information_treatment:muslim, data =pilot)
+cap<-lm(refugeecap ~ information_treatment + refugee + information_treatment:refugee + refugeemuslim + information_treatment:refugeemuslim + muslim + information_treatment:muslim, data = pilot)
+letter<-lm(refugeeletter~ information_treatment + refugee + information_treatment:refugee + refugeemuslim + information_treatment:refugeemuslim + muslim + information_treatment:muslim, data =pilot)
+
+stargazer(correct,update,therm,cap,letter,
+          se = starprep(correct, update, therm, cap, letter), 
+          title = "Interacting Info and Perspective-Getting Treatments in Pilot Study",
+          digits = 2,
+          dep.var.labels=c("Vetting Correct","Vetting Update","Thermometer","Refugee Cap","Letter Intent"),
+          covariate.labels=c("Info Treatment","Refugee Treatment","Muslim Refugee Treatment","Muslim Treatment","Info x Refugee","Info x Muslim Refugee","Info x Muslim","Constant"),
+          font.size = "small", keep.stat = c("n"),
+          notes = "OLS regression of outcomes on interaction of Info treatment with Refugee, Muslim Refugee and Muslim treatments.")
+```
+
+## Study 3
+### Table A.11-12: H1 PG Info Effects on vetting outcome 
+
+```{r TableA.11, eval=T, warning=F, message=F}
+misperception1_ols<-lm(update_refugeevet1 ~ PGInfo + refugeevet_pre, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"))
+
+misperception2_ols<-lm(update_refugeevet2 ~ PGInfo + refugeevet_pre, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"))
+
+#adjust SEs robust
+lmtest::coeftest(misperception1_ols, vcov = vcovHC(misperception1_ols, type = 'HC1'))
+cov1         <- sandwich::vcovHC(misperception1_ols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+lmtest::coeftest(misperception2_ols, vcov = vcovHC(misperception2_ols, type = 'HC1'))
+cov2        <- sandwich::vcovHC(misperception2_ols, type = "HC1")
+se2    <- sqrt(diag(cov2))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(misperception1_ols)$coefficients[,4]
+p1[2]<-p.adjust(summary(misperception1_ols)$coefficients[2,4],"BH",n=nh)
+p2 <- summary(misperception2_ols)$coefficients[,4]
+p2[2]<-p.adjust(summary(misperception2_ols)$coefficients[2,4],"BH",n=nh)
+
+## Main Table for H1
+stargazer(misperception1_ols,misperception2_ols,type="latex",
+          se=list(se1,se2), p=list(p1,p2), notes=("PGInfo MH-adjusted p-values"),
+          covariate.labels=c("PGInfo","Pre-measure vetting","Constant"),
+          title="H1: PGInfo effects on vetting outcome",
+          dep.var.caption = "Vetting", dep.var.labels = c("Vetting 1", "Vetting 2"),
+          label="tab:H1",
+          omit.stat = c("ser","rsq"))
+#add following to caption: OLS regressions of PGInfo and prior measure of vetting knowledge on vetting outcomes, as per PAP.
+```
+
+Specification with controls included 
+
+```{r TableA.12, eval=T, warning=F, message=F}
+misperception1_olscontrols<-lm(update_refugeevet1 ~ PGInfo + refugeevet_pre + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"))
+
+misperception2_olscontrols<-lm(update_refugeevet2 ~ PGInfo + refugeevet_pre + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"))
+
+#adjust SEs robust
+coeftest(misperception1_olscontrols, vcov = vcovHC(misperception1_olscontrols, type = 'HC1'))
+cov1         <- vcovHC(misperception1_olscontrols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+coeftest(misperception2_olscontrols, vcov = vcovHC(misperception2_olscontrols, type = 'HC1'))
+cov2        <- vcovHC(misperception2_olscontrols, type = "HC1")
+se2    <- sqrt(diag(cov2))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(misperception1_olscontrols)$coefficients[,4]
+p1[2]<-p.adjust(summary(misperception1_olscontrols)$coefficients[2,4],"BH",n=nh)
+p2 <- summary(misperception2_olscontrols)$coefficients[,4]
+p2[2]<-p.adjust(summary(misperception2_olscontrols)$coefficients[2,4],"BH",n=nh)
+
+## Main Appendix Table for H1 (controls included)
+stargazer(misperception1_olscontrols,misperception2_olscontrols,type="latex",
+          se=list(se1,se2), p=list(p1,p2), notes=("PGInfo MH-adjusted p-values"),
+          covariate.labels=c("PGInfo","Pre-measure vetting","Constant"),
+          title="H1: PGInfo effects on vetting outcome, specification with controls included.",
+          dep.var.caption = "Vetting", dep.var.labels = c("Vetting 1", "Vetting 2"),
+          label="tab:H1controls",no.space=TRUE,single.row = TRUE,
+          omit.stat = c("ser","rsq"))
+#add following to caption: OLS regressions of PGInfo and prior measure of vetting knowledge on vetting outcomes, as per PAP.
+```
+
+### Table A.13: H1a PGInfo effect on vetting 1 outcome different from Info effect 
+
+```{r TableA.13, eval=T, warning=F, message=F}
+  #main specification
+misperception1a_ols<-lm(update_refugeevet1 ~ PGInfo + Info + refugeevet_pre, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="Info"))
+#summary(misperception1a_ols)
+#linearHypothesis(misperception1a_ols, "PGInfo - Info = 0") #test if two coef are diff
+  #with controls
+misperception1a_olscontrols<-lm(update_refugeevet1 ~ PGInfo + Info + refugeevet_pre + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="Info"))
+#summary(misperception1a_olscontrols)
+#linearHypothesis(misperception1a_olscontrols, "PGInfo - Info = 0") #test if two coef are diff
+
+#For Appendix H1a Table: Vetting 1
+stargazer(misperception1a_ols,misperception1a_olscontrols,type="latex",title="H1a: PGInfo effect on vetting 1 outcome different from Info effect"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Vetting 1"
+          ,label="tab:H1aVetting1"
+          ,add.lines = list(c("Controls","No","Yes"),c("Test stat diff PGInfo and Info coef", "41.569***","42.926***"))
+          )
+#add following to caption: OLS regressions of PGInfo, Info and prior measure of vetting knowledge on vetting outcomes, and control covariates as per PAP.
+```
+
+### Figure A.10: Pre and post measures of vetting beliefs
+
+```{r FigureA.10, eval=T, warning=F, message=F}
+mock<-subset(data,select=c("Treatment","refugeevet_pre","refugeevet_post"))
+mock$ID<-as.factor(1:nrow(mock))
+mock<-subset(mock,Treatment=="Control"|Treatment=="PGInfo")
+mock <- mock[order(mock$refugeevet_pre,mock$refugeevet_post ),]
+#sort by most wrong in pre period first.
+set.seed(123)
+mock<-mock[sample(1:nrow(mock),300),]
+h1addplot<-mock%>% 
+  dplyr::arrange(refugeevet_pre)%>%
+  mutate(ID=factor(ID, levels=ID)) %>%   # This trick update the factor levels
+  ggplot(aes(x=ID, y=refugeevet_post)) +
+  geom_segment(mapping=aes(x=ID, y=refugeevet_post, xend=ID, yend=refugeevet_pre),color="gray30") + ylab("Vetting time") + xlab("Random sample of 300 Respondents") +
+  geom_point(mapping=aes(x=ID, y=refugeevet_pre),color="dodgerblue", size=4, alpha=0.5) +
+  geom_point(mapping=aes(x=ID, y=refugeevet_post),color="firebrick", size=4, alpha=0.5) +
+  theme_light() + geom_hline(yintercept = 4, color="black",linetype="dashed") +
+  coord_flip() +
+theme(axis.text.y=element_blank(),
+      axis.ticks.y=element_blank())
+h1addplot2<- h1addplot + facet_wrap(vars(Treatment))
+h1addplot2
+ggsave(h1addplot2,file=here::here("Figures","h1addplot2.pdf"), width=10,height=13)
+```
+ 
+### Table A.14: H1a PGInfo effect on vetting 2 outcome different from Info effect
+
+```{r TableA.14, eval=T, warning=F, message=F}
+misperception2a_ols<-lm(update_refugeevet2 ~ PGInfo + Info + refugeevet_pre, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="Info"))
+#summary(misperception2a_ols)
+linearHypothesis(misperception2a_ols, "PGInfo - Info = 0") #test if two coef are diff
+  #with controls
+misperception2a_olscontrols<-lm(update_refugeevet2 ~ PGInfo + Info + refugeevet_pre + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="Info"))
+summary(misperception2a_olscontrols)
+linearHypothesis(misperception2a_olscontrols, "PGInfo - Info = 0") #test if two coef are diff
+#For Appendix H1a Table: Vetting 2
+stargazer(misperception2a_ols,misperception2a_olscontrols,type="latex",title="H1a: PGInfo effect on vetting 2 outcome different from Info effect"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Vetting 2"
+          ,label="tab:H1aVetting2"
+          ,add.lines = list(c("Controls","No","Yes"),c("Test stat diff PGInfo and Info coef", "10.268**","8.7723**"))
+          )
+#add following to caption: OLS regressions of PGInfo, Info and prior measure of vetting knowledge on vetting outcomes, and control covariates as per PAP.
+```
+
+### Table A.15: H1b PGInfo effect on vetting 1 outcome different from PG effect  
+
+```{r TableA.15, eval=T, warning=F, message=F}
+misperception1b_ols<-lm(update_refugeevet1 ~ PGInfo + PG + refugeevet_pre, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+#summary(misperception1b_ols)
+linearHypothesis(misperception1b_ols, "PGInfo - PG = 0") #test if two coef are diff
+  #with controls
+misperception1b_olscontrols<-lm(update_refugeevet1 ~ PGInfo + PG + refugeevet_pre + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+#summary(misperception1b_olscontrols)
+linearHypothesis(misperception1b_olscontrols, "PGInfo - PG = 0") #test if two coef are diff
+#For Appendix H1a Table: Vetting 1
+stargazer(misperception1b_ols,misperception1b_olscontrols,type="latex",title="H1b: PGInfo effect on vetting 1 outcome different from PG effect"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Vetting 1"
+          ,label="tab:H1bVetting1"
+          ,add.lines = list(c("Controls","No","Yes"),c("Test stat diff PGInfo and PG coef", "899.9***","929.93***"))
+          )
+#add following to caption: OLS regressions of PGInfo, PG and prior measure of vetting knowledge on vetting outcomes, and control covariates as per PAP.
+```
+
+### Table A.16: H1b PGInfo effect on vetting 2 outcome different from PG effect  
+
+```{r TableA.16, eval=T, warning=F, message=F}
+misperception2b_ols<-lm(update_refugeevet2 ~ PGInfo + PG + refugeevet_pre, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+#summary(misperception2b_ols)
+linearHypothesis(misperception2b_ols, "PGInfo - PG = 0") #test if two coef are diff
+  #with controls
+misperception2b_olscontrols<-lm(update_refugeevet2 ~ PGInfo + PG + refugeevet_pre + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+#summary(misperception2b_olscontrols)
+linearHypothesis(misperception2b_olscontrols, "PGInfo - PG = 0") #test if two coef are diff
+
+#For Appendix H1a Table: Vetting 2
+stargazer(misperception2b_ols,misperception2b_olscontrols,type="latex",title="H1b: PGInfo effect on vetting 2 outcome different from PG effect"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Vetting 2"
+          ,label="tab:H1bVetting2"
+          ,add.lines = list(c("Controls","No","Yes"),c("Test stat diff PGInfo and PG coef", "18.969***","21.958***"))
+          )
+```
+
+### Table A.17-18: H2 PG/PGInfo effects on Thermometer. 
+
+```{r TableA.17, eval=T, warning=F, message=F}
+therm1_ols<-lm(refugeethermometer ~ PGInfo + PG, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+
+#adjust SEs robust
+coeftest(therm1_ols, vcov = vcovHC(therm1_ols, type = 'HC1'))
+cov1         <- vcovHC(therm1_ols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(therm1_ols)$coefficients[,4]
+p1[2:3]<-p.adjust(summary(therm1_ols)$coefficients[2:3,4],"BH",n=nh)
+
+## Main Table for H2
+stargazer(therm1_ols,type="latex",
+          se=list(se1), p=list(p1), notes=("PGInfo and PG MH-adjusted p-values"),
+          covariate.labels=c("PGInfo","PG","Constant"),
+          title="H2: PG/PGInfo effects on Thermometer",
+          dep.var.caption = "Thermometer", dep.var.labels = c("Thermometer"),
+          label="tab:H2", single.row = TRUE, no.space = TRUE,
+          omit.stat = c("ser","rsq"))
+#add following to caption: OLS regressions of PGInfo/PG on Thermometer outcomes, as per PAP.
+```
+
+With controls added. 
+
+```{r TableA.18, eval=T, warning=F, message=F}
+therm1_olscontrols<-lm(refugeethermometer ~ PGInfo + PG + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+
+#adjust SEs robust
+coeftest(therm1_olscontrols, vcov = vcovHC(therm1_olscontrols, type = 'HC1'))
+cov1         <- vcovHC(therm1_olscontrols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(therm1_olscontrols)$coefficients[,4]
+p1[2:3]<-p.adjust(summary(therm1_olscontrols)$coefficients[2:3,4],"BH",n=nh)
+
+## Main Appendix Table for H1 (controls included)
+stargazer(therm1_olscontrols,type="latex",
+          se=list(se1), p=list(p1), notes=("PGInfo and PG MH-adjusted p-values"),
+          #covariate.labels=c("PGInfo","Pre-measure vetting","Constant"),
+          title="H2: PGInfo effects on Thermometer, specification with controls included.",
+          dep.var.caption = "Thermometer", dep.var.labels = c("Thermometer"),
+          label="tab:H2controls",no.space=TRUE,single.row = TRUE,
+          omit.stat = c("ser","rsq"))
+#add following to caption: OLS regressions of PGInfo and prior measure of vetting knowledge on vetting outcomes, as per PAP.
+```
+
+### Table A.19: H2ab PGInfo effect on Thermometer different from PG effect.  
+
+```{r TableA.19, eval=T, warning=F, message=F}
+therm1a_ols<-lm(refugeethermometer ~ PGInfo + PG, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+#summary(therm1a_ols)
+linearHypothesis(therm1a_ols, "PGInfo - PG = 0") #test if two coef are diff: not different
+  #with controls
+therm1a_olscontrols<-lm(refugeethermometer ~ PGInfo + PG + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+#summary(therm1a_olscontrols)
+linearHypothesis(therm1a_olscontrols, "PGInfo - PG = 0") #test if two coef are diff: not different
+
+#For Appendix H2a Table: PGInfo different from PG effect
+stargazer(therm1a_ols,therm1a_olscontrols,type="latex",title="H2ab: PGInfo effect on Thermometer different from PG effect"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Thermometer"
+          ,label="tab:H2ab"
+          ,add.lines = list(c("Controls","No","Yes"),c("Test stat diff PGInfo and PG coef", "0.5346","0.2454"))
+          )
+```
+
+### Table A.20: H2c Info should not have effect on Thermometer relative to Control.  
+
+```{r TableA.20, eval=T, warning=F, message=F}
+therm1c_ols<-lm(refugeethermometer ~ Info, data = subset(data,Treatment=="Control"|Treatment=="Info"))
+#summary(therm1c_ols)
+  #with controls
+therm1c_olscontrols<-lm(refugeethermometer ~ Info + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="Info"))
+#summary(therm1c_olscontrols)
+
+#For Appendix H2a Table: PGInfo different from PG effect
+stargazer(therm1c_ols,therm1c_olscontrols,type="latex",title="H2c: Info should not have effect on Thermometer relative to Control"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Thermometer"
+          ,label="tab:H2c"
+          ,add.lines = list(c("Controls","No","Yes"))
+          )
+```
+
+### Table A.21-22: H3 PGInfo effects on Refugee cap.  
+
+```{r TableA.21, eval=T, warning=F, message=F}
+cap1_ols<-lm(refugeecap ~ PGInfo, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"))
+
+#adjust SEs robust
+coeftest(cap1_ols, vcov = vcovHC(cap1_ols, type = 'HC1'))
+cov1         <- vcovHC(cap1_ols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(cap1_ols)$coefficients[,4]
+p1[2]<-p.adjust(summary(cap1_ols)$coefficients[2,4],"BH",n=nh)
+
+## Main Table for H3
+stargazer(cap1_ols,type="latex",
+          se=list(se1), p=list(p1), notes=("PGInfo MH-adjusted p-values"),
+          covariate.labels=c("PGInfo","Constant"),
+          title="H3: PGInfo effects on Refugee Cap. OLS regressions of PGInfo on Cap (baseline Control condition), as per PAP.",
+          #dep.var.caption = "Refugee Cap", 
+          dep.var.labels = c("Refugee Cap"),
+          label="tab:H3", single.row = TRUE, no.space = TRUE,
+          omit.stat = c("ser","rsq"))
+```
+
+With controls added.  
+
+```{r TableA.22, eval=T, warning=F, message=F}
+cap1_olscontrols<-lm(refugeecap ~ PGInfo + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"))
+
+#adjust SEs robust
+coeftest(cap1_olscontrols, vcov = vcovHC(cap1_olscontrols, type = 'HC1'))
+cov1         <- vcovHC(cap1_olscontrols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(cap1_olscontrols)$coefficients[,4]
+p1[2]<-p.adjust(summary(cap1_olscontrols)$coefficients[2,4],"BH",n=nh)
+
+## Main Appendix Table for H1 (controls included)
+stargazer(cap1_olscontrols,type="latex",
+          se=list(se1), p=list(p1), notes=("PGInfo MH-adjusted p-value"),
+          #covariate.labels=c("PGInfo","Pre-measure vetting","Constant"),
+          title="H3: PGInfo effects on Refugee Cap, specification with controls included.",
+          #dep.var.caption = "Refugee Cap", 
+          dep.var.labels = c("Refugee Cap"),
+          label="tab:H3controls",no.space=TRUE,single.row = TRUE,
+          omit.stat = c("ser","rsq"))
+```
+
+### Table A.23: H3a Info does not change Refugee cap relative to Control.  
+
+```{r TableA.23, eval=T, warning=F, message=F}
+cap1a_ols<-lm(refugeecap ~ Info, data = subset(data,Treatment=="Control"|Treatment=="Info"))
+summary(cap1a_ols)
+  #with controls
+cap1a_olscontrols<-lm(refugeecap ~ Info + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="Info"))
+summary(cap1a_olscontrols)
+
+#For Appendix H3a Table: Cap
+stargazer(cap1a_ols,cap1a_olscontrols,type="latex",title="H3a: Info does not change Refugee Cap relative to Control"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Refugee Cap"
+          ,label="tab:H3a"
+          ,add.lines = list(c("Controls","No","Yes"))
+          )
+```
+
+### Table A.24: H3b PG alone does not change Refugee cap relative to Control. 
+
+```{r TableA.24, eval=T, warning=F, message=F}
+cap1b_ols<-lm(refugeecap ~ PG, data = subset(data,Treatment=="Control"|Treatment=="PG"))
+summary(cap1b_ols)
+  #with controls
+cap1b_olscontrols<-lm(refugeecap ~ PG + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PG"))
+summary(cap1b_olscontrols)
+
+#For Appendix H3b Table: Cap
+stargazer(cap1b_ols,cap1b_olscontrols,type="latex",title="H3b: PG alone does not change Refugee Cap relative to Control"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Refugee Cap"
+          ,label="tab:H3b"
+          ,add.lines = list(c("Controls","No","Yes"))
+          )
+```
+
+### Table A.25-26: H4 PGInfo/PG effects on Refugee letter.  
+
+```{r TableA.25, eval=T, warning=F, message=F}
+letter1_ols<-lm(refugeeletter_orig ~ PGInfo + PG, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+
+#adjust SEs robust
+coeftest(letter1_ols, vcov = vcovHC(letter1_ols, type = 'HC1'))
+cov1         <- vcovHC(letter1_ols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(letter1_ols)$coefficients[,4]
+p1[2:3]<-p.adjust(summary(letter1_ols)$coefficients[2:3,4],"BH",n=nh)
+
+## Main Table for H4
+stargazer(letter1_ols,type="latex",
+          se=list(se1), p=list(p1), notes=("PGInfo/PG MH-adjusted p-values"),
+          covariate.labels=c("PGInfo","PG","Constant"),
+          title="H4: PGInfo/PG effects on Refugee Letter",
+          dep.var.labels = c("Letter"),
+          label="tab:H4", single.row = TRUE, no.space = TRUE,
+          omit.stat = c("ser","rsq"))
+```
+
+With controls included. 
+
+
+```{r TableA.26, eval=T, warning=F, message=F}
+letter1_olscontrols<-lm(refugeeletter_orig ~ PGInfo + PG + party + education + gender + age_numeric + ethnocentric1 + religion, data = subset(data,Treatment=="Control"|Treatment=="PGInfo"|Treatment=="PG"))
+
+#adjust SEs robust
+coeftest(letter1_olscontrols, vcov = vcovHC(letter1_olscontrols, type = 'HC1'))
+cov1         <- vcovHC(letter1_olscontrols, type = "HC1")
+se1    <- sqrt(diag(cov1))
+#adjust pvals to tested coefficient for MH
+p1 <- summary(letter1_olscontrols)$coefficients[,4]
+p1[2:3]<-p.adjust(summary(letter1_olscontrols)$coefficients[2:3,4],"BH",n=nh)
+
+## Main Appendix Table for H1 (controls included)
+stargazer(letter1_olscontrols,type="latex",
+          se=list(se1), p=list(p1), notes=("PGInfo/PG MH-adjusted p-value"), 
+          title="H4: PGInfo/PG effects on Refugee Letter, specification with controls included.", 
+          dep.var.labels = c("Letter"),
+          label="tab:H4controls",no.space=TRUE,single.row = TRUE,
+          omit.stat = c("ser","rsq"))
+```
+
+### Table A.27: H4a PGInfo/PG effect larger than Info on Refugee letter.
+
+```{r TableA.27, eval=T, warning=F, message=F}
+  #main specification
+letter1a_ols<-lm(refugeeletter_orig ~ PGInfo + PG + Info, data = data)
+#summary(letter1a_ols)
+linearHypothesis(letter1a_ols, "PGInfo - Info = 0") #test if two coef are diff
+linearHypothesis(letter1a_ols, "PG - Info = 0") #test if two coef are diff
+  #with controls
+letter1a_olscontrols<-lm(refugeeletter_orig ~ PGInfo + PG + Info + party + education + gender + age_numeric + ethnocentric1 + religion, data = data)
+#summary(letter1a_olscontrols)
+linearHypothesis(letter1a_olscontrols, "PGInfo - Info = 0") #test if two coef are diff
+linearHypothesis(letter1a_olscontrols, "PG - Info = 0") #test if two coef are diff
+
+#For Appendix H4a Table: Refugee
+stargazer(letter1a_ols,letter1a_olscontrols,type="latex",title="H4a: PGInfo/PG effect larger than Info on Letter"
+          ,omit.stat = c("ser","rsq"),single.row = TRUE, no.space=TRUE
+          ,dep.var.caption = "Refugee Letter"
+          ,label="tab:H4a"
+          ,add.lines = list(c("Controls","No","Yes"),c("Test stat diff PGInfo and Info coef", "13.022***","9.36**"),c("Test stat diff PG and Info coef","11.187***","11.118***"))
+          )
+```
+
+### Table A.28-32: Main analysis on original letter-writing variable (per our PAP)
+
+H1: Information Treatment Versus Control Group 
+
+
+```{r TableA.28, eval=T, warning=F, message=F}
+correct<-lm(update_refugeevet3 ~ ControlvInfo, data = data )
+update<-lm(update_refugeevet2 ~ ControlvInfo, data = data )
+therm<-lm(refugeethermometer ~ ControlvInfo, data = data )
+cap<-lm(refugeecap ~ ControlvInfo, data = data )
+letter<-lm(refugeeletter_orig ~ ControlvInfo, data = data )
+
+stargazer(correct, update, therm, cap, letter, se = starprep(correct, update, therm, cap, letter), type="latex" ,title="H1: Information Treatment Versus Control Group"
+          ,dep.var.labels = c("Correct","Update","Thermometer","Refugee Cap", "Letter")
+          ,covariate.labels = c("Info Treatment","Constant") ,digits=2, keep.stat = c("n"))
+```
+
+H2: PG Treatment Versus Control Group  
+
+```{r TableA.29, eval=T, warning=F, message=F}
+correct<-lm(update_refugeevet3 ~ ControlvPG, data = data )
+update<-lm(update_refugeevet2 ~ ControlvPG, data = data )
+therm<-lm(refugeethermometer ~ ControlvPG, data = data )
+cap<-lm(refugeecap ~ ControlvPG, data = data )
+letter<-lm(refugeeletter_orig ~ ControlvPG, data = data )
+
+stargazer(correct, update, therm, cap, letter, se = starprep(correct, update, therm, cap, letter), type="latex" ,title="H2: PG Treatment Versus Control Group"
+          ,dep.var.labels = c("Correct","Update","Thermometer","Refugee Cap", "Letter")
+          ,covariate.labels = c("PG Treatment","Constant") ,digits=2, keep.stat = c("n"))
+```
+
+
+H3 PGInfo Treatment Versus Control Group  
+
+```{r TableA.30, eval=T, warning=F, message=F}
+correct<-lm(update_refugeevet3 ~ ControlvPGInfo, data = data )
+update<-lm(update_refugeevet2 ~ ControlvPGInfo, data = data )
+therm<-lm(refugeethermometer ~ ControlvPGInfo, data = data )
+cap<-lm(refugeecap ~ ControlvPGInfo, data = data )
+letter<-lm(refugeeletter_orig ~ ControlvPGInfo, data = data )
+
+stargazer(correct, update, therm, cap, letter, se = starprep(correct, update, therm, cap, letter), type="latex" ,title="H3: PG-Info Treatment Versus Control Group"
+          ,dep.var.labels = c("Correct","Update","Thermometer","Refugee Cap", "Letter")
+          ,covariate.labels = c("PG-Info Treatment","Constant") ,digits=2, keep.stat = c("n"))
+```
+
+H3 PGInfo Treatment Versus PG Treatment 
+
+```{r TableA.31, eval=T, warning=F, message=F}
+correct<-lm(update_refugeevet3 ~ PGvPGInfo, data = data )
+update<-lm(update_refugeevet2 ~ PGvPGInfo, data = data )
+therm<-lm(refugeethermometer ~ PGvPGInfo, data = data )
+cap<-lm(refugeecap ~ PGvPGInfo, data = data )
+letter<-lm(refugeeletter_orig ~ PGvPGInfo, data = data )
+
+stargazer(correct, update, therm, cap, letter, se = starprep(correct, update, therm, cap, letter), type="latex" ,title="H3: PG-Info Treatment Versus PG Treatment"
+          ,dep.var.labels = c("Correct","Update","Thermometer","Refugee Cap", "Letter")
+          ,covariate.labels = c("PG-Info Treatment","Constant") ,digits=2, keep.stat = c("n"))
+```
+
+H3 PGInfo Treatment Versus Info Treatment 
+
+```{r TableA.32, eval=T, warning=F, message=F}
+correct<-lm(update_refugeevet3 ~ InfovPGInfo, data = data )
+update<-lm(update_refugeevet2 ~ InfovPGInfo, data = data )
+therm<-lm(refugeethermometer ~ InfovPGInfo, data = data )
+cap<-lm(refugeecap ~ InfovPGInfo, data = data )
+letter<-lm(refugeeletter_orig ~ InfovPGInfo, data = data )
+
+stargazer(correct, update, therm, cap, letter, se = starprep(correct, update, therm, cap, letter), type="latex" ,title="H3: PG-Info Treatment Versus Info Treatment"
+          ,dep.var.labels = c("Correct","Update","Thermometer","Refugee Cap", "Letter")
+          ,covariate.labels = c("PG-Info Treatment","Constant") ,digits=2, keep.stat = c("n"))
+```
+
+Main analysis on recoded letter-writing variable where nonsense letters or unwritten letters are coded as 0.
+
+H2 PG Treatment Versus Control Treatment 
+
+```{r TableA.33, eval=T, warning=F, message=F}
+letter<-lm(refugeeletter ~ Info + PG + PGInfo, data = data )
+
+stargazer(letter, se = starprep(letter), type="latex" ,title="H2: PG Treatment Versus Control Group"
+          ,dep.var.labels = c("Refugee Letter Recoded")
+          ,covariate.labels = c("Info Treatment","PG Treatment","PG-Info Treatment","Constant")
+          ,digits=2, keep.stat = c("n")
+          )
+```
+
+### Table A.34: Treatment status and non-sensical letters  
+
+Correlation between treatment assignment and the likelihood of writing a nonsense
+letter / no letter after saying they would write a letter.
+
+
+```{r TableA.34, eval=T, warning=F, message=F}
+nonsense_mod<-lm(refugee_letter_write_nonsense~Treatment,data=data)
+summary(nonsense_mod)
+
+stargazer(nonsense_mod,se = starprep(nonsense_mod), covariate.labels = c("Info","PG","PGInfo","Intercept"), dep.var.caption = "Write a nonsensical letter",label="tab:nonsenseletters")
+```
+
+### Figure A.11: Time spent on survey overall and after treatment 
+
+```{r FigureA.11, eval=T, warning=F, message=F}
+data$Timing<-as.numeric(data$Duration..in.seconds.)
+#Adjusted timing: note Controls can't be adjusted because no timer on them
+data$Timing_adjFirst<-ifelse(data$Treatment=="Info",data$Timing-as.numeric(data$info_timer_First.Click),ifelse(data$Treatment=="PG",data$Timing-as.numeric(data$pg_timer_First.Click),ifelse(data$Treatment=="PGInfo",data$Timing-as.numeric(data$pginfo_timer_First.Click),NA))) #adjusted timing for removing time up to Treatment: this is treatment plus post-treatment times
+data$Timing_adjLast<-ifelse(data$Treatment=="Info",data$Timing-as.numeric(data$info_timer_Page.Submit),ifelse(data$Treatment=="PG",data$Timing-as.numeric(data$pg_timer_Page.Submit),ifelse(data$Treatment=="PGInfo",data$Timing-as.numeric(data$pginfo_timer_Page.Submit),NA)))#adjusted timing for removing time up to and including Treatment: this is just post-treatment times; PageSubmit
+
+data$InfovPG<-ifelse(data$Treatment=="Info",0,ifelse(data$Treatment=="PG",1,NA))
+control<-t.test(data$Timing[data$Treatment=="Control"])
+info<-t.test(data$Timing[data$Treatment=="Info"])
+pg<-t.test(data$Timing[data$Treatment=="PG"])
+pginfo<-t.test(data$Timing[data$Treatment=="PGInfo"])
+citest<-t.test(data$Timing~data$ControlvInfo)
+cpgtest<-t.test(data$Timing~data$ControlvPG)
+cpgitest<-t.test(data$Timing~data$ControlvPGInfo)
+ipgtest<-t.test(data$Timing~data$InfovPG)
+ipgitest<-t.test(data$Timing~data$InfovPGInfo)
+timingdat<-data.frame(Treatment=c("Control","Info","PG","PGInfo"),Mean=c(tapply(data$Timing, data$Treatment,mean,na.rm=T)),upper95=c(control$conf.int[2],info$conf.int[2],pg$conf.int[2],pginfo$conf.int[2]),lower95=c(control$conf.int[1],info$conf.int[1],pg$conf.int[1],pginfo$conf.int[1]))
+# For tweaking position of brackets
+e = 350
+r = 0.6
+w = 20
+ciheight<-1050
+ipgiheight<-1225
+ipgheight<-1300
+cpgheight<-1400
+cpgiheight<-1500
+surveytime_bytreatment<-ggplot(timingdat,aes(x=Treatment,y=Mean,fill=Treatment)) + 
+  geom_bar(stat="identity",alpha=0.5) + ylim(0,1750) + ylab("Survey Time (sec)") + xlab("") +
+  geom_pointrange(aes(x=Treatment, y=Mean, ymin=lower95, ymax=upper95), colour="gray20", alpha=0.75, size=0.25) +
+  #Control v Info
+  geom_text(x=1.5,y=ciheight+r*e+w,label=paste("p =",round(citest$p.value,4)),color="gray30") +
+  geom_segment(x=1,xend=2,y=ciheight+r*e,yend=ciheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=1,xend=1,y=ciheight+r*e,yend=ciheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=2,xend=2,y=ciheight+r*e,yend=ciheight+r*e-30,size=0.3,color="gray30") +
+  #Info v PG
+  geom_text(x=2.5,y=ipgheight+r*e+w,label=paste("p =",round(ipgtest$p.value,4)),color="gray30") +
+  geom_segment(x=2,xend=3,y=ipgheight+r*e,yend=ipgheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=2,xend=2,y=ipgheight+r*e,yend=ipgheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=3,xend=3,y=ipgheight+r*e,yend=ipgheight+r*e-30,size=0.3,color="gray30") +
+  #Info v PGInfo
+  geom_text(x=3,y=ipgiheight+r*e+w,label=paste("p =",round(ipgitest$p.value,4)),color="gray30") +
+  geom_segment(x=2,xend=4,y=ipgiheight+r*e,yend=ipgiheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=2,xend=2,y=ipgiheight+r*e,yend=ipgiheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=4,xend=4,y=ipgiheight+r*e,yend=ipgiheight+r*e-30,size=0.3,color="gray30") +
+  #Control v PG
+  geom_text(x=2,y=cpgheight+r*e+w,label=paste("p =",round(cpgtest$p.value,4)),color="gray30") +
+  geom_segment(x=1,xend=3,y=cpgheight+r*e,yend=cpgheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=1,xend=1,y=cpgheight+r*e,yend=cpgheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=3,xend=3,y=cpgheight+r*e,yend=cpgheight+r*e-30,size=0.3,color="gray30") +
+  #Control v PGInfo
+  geom_text(x=2.5,y=cpgiheight+r*e+w,label=paste("p =",round(cpgitest$p.value,4)),color="gray30") +
+  geom_segment(x=1,xend=4,y=cpgiheight+r*e,yend=cpgiheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=1,xend=1,y=cpgiheight+r*e,yend=cpgiheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=4,xend=4,y=cpgiheight+r*e,yend=cpgiheight+r*e-30,size=0.3,color="gray30") 
+surveytime_bytreatment
+ggsave(surveytime_bytreatment,file=here::here("Figures","surveytime_bytreatment.pdf"),width=7.5,height=7.5)
+## Average times spent for Info, PG, PGInfo (minus up to and including the treatment -- so no Control measured here)
+info<-t.test(data$Timing_adjLast[data$Treatment=="Info"])
+pg<-t.test(data$Timing_adjLast[data$Treatment=="PG"])
+pginfo<-t.test(data$Timing_adjLast[data$Treatment=="PGInfo"])
+ipgtest<-t.test(data$Timing_adjLast~data$InfovPG)
+ipgitest<-t.test(data$Timing_adjLast~data$InfovPGInfo)
+timingdat<-data.frame(Treatment=c("Info","PG","PGInfo"),Mean=c(tapply(data$Timing_adjLast, data$Treatment,mean,na.rm=T))[-1],upper95=c(info$conf.int[2],pg$conf.int[2],pginfo$conf.int[2]),lower95=c(info$conf.int[1],pg$conf.int[1],pginfo$conf.int[1]))
+# For tweaking position of brackets
+e = 350
+r = 0.6
+w = 20
+ipgiheight<-1250
+ipgheight<-1150
+
+
+surveytime_bytreatment2<-ggplot(timingdat,aes(x=Treatment,y=Mean,fill=Treatment)) + 
+  geom_bar(stat="identity",alpha=0.5) + ylim(0,1500) + ylab("Survey Time After Treatment (sec)") + xlab("") +
+  geom_pointrange(aes(x=Treatment, y=Mean, ymin=lower95, ymax=upper95), colour="gray20", alpha=0.75, size=0.25) +
+  #Info v PG
+  geom_text(x=1.5,y=ipgheight+r*e+w,label=paste("p =",round(ipgtest$p.value,4)),color="gray30") +
+  geom_segment(x=1,xend=2,y=ipgheight+r*e,yend=ipgheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=1,xend=1,y=ipgheight+r*e,yend=ipgheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=2,xend=2,y=ipgheight+r*e,yend=ipgheight+r*e-30,size=0.3,color="gray30") +
+  #Info v PGInfo
+  geom_text(x=2,y=ipgiheight+r*e+w,label=paste("p =",round(ipgitest$p.value,4)),color="gray30") +
+  geom_segment(x=1,xend=3,y=ipgiheight+r*e,yend=ipgiheight+r*e,size=0.3,color="gray30") +
+  geom_segment(x=1,xend=1,y=ipgiheight+r*e,yend=ipgiheight+r*e-30,size=0.3,color="gray30") +
+  geom_segment(x=3,xend=3,y=ipgiheight+r*e,yend=ipgiheight+r*e-30,size=0.3,color="gray30")
+surveytime_bytreatment2
+ggsave(surveytime_bytreatment2,file=here::here("Figures","surveytimeadjLast_bytreatment.pdf"),width=7.5,height=7.5)
+```
+
+
+### Figure A.12, A.13: Most common topics after Info Treatment, Most common topics in the letter
+
+#### Most common topics after Info Treatment
+What do respondents think about the information treatment?
+
+We estimate the model in the below and then evaluate its output.
+
+```{r info-summary1-clean, message=F, warning=F, eval=F}
+pacman::p_load(doParallel,modelsummary,estimatr,purrr,quanteda,stm,dplyr,lmtest,sandwich,stringr,lubridate,viridis,here,ggplot2,googlesheets4,textstem)
+infodat<- data[,c("rid","ResponseId","Treatment","party","info_summary.x")]
+
+set.seed(123)
+temp<-infodat
+temp$info_summary.x<-ifelse(temp$info_summary.x=="",NA,temp$info_summary.x)
+temp<-subset(temp,Treatment=="Info")
+temp$info_summary_lemmatized<-textstem::lemmatize_strings(infodat$info_summary.x[which(infodat$Treatment=="Info")],dictionary = lexicon::hash_lemmas)
+corp <- corpus(temp$info_summary_lemmatized[which(!is.na(temp$party))],docvars=data.frame(Party=temp$party[which(!is.na(temp$party))]))
+toks <- quanteda::tokens(corp, remove_punct = TRUE, remove_numbers = TRUE) %>%
+  tokens_remove(stopwords(language="en",source="snowball",simplify=T))%>%
+  tokens_tolower()
+
+#create dfm
+dfm_info <- quanteda::dfm(toks)
+require(quanteda.textstats)
+#trim
+dfm_info <- dfm_trim(dfm_info, min_docfreq = 2, min_termfreq = 2) 
+stm_info <- convert(dfm_info, to = "stm")
+out <- prepDocuments(stm_info$documents,stm_info$vocab,stm_info$meta)
+saveRDS(out,file=here::here("Data","out_infosummary.rds"))
+#(3) Find K*
+#(4) Estimate model on K*
+set.seed(123)
+#search K
+Ktry<-seq(3,20)
+chooseK<- searchK(out$documents, out$vocab, K = Ktry
+                  ,prevalence = ~Party
+                  , max.em.its = 1000, data=out$meta,init.type="Spectral"
+                  ,heldout.seed=123, proportion=0.1, cores=(detectCores()-3))
+#K*choose based on overlap of top heldout and top exclus
+dd<-data.frame(Ktry=Ktry, heldout=unlist(chooseK$results$heldout),exclus=unlist(chooseK$results$exclus),semcoh=unlist(chooseK$results$semcoh))
+K_star<-dd[order(-dd$heldout,-dd$exclus), ][1,1]
+
+doc_index<-as.numeric(unlist(str_split(names(out$documents),pattern="text"))) 
+doc_index<-doc_index[!is.na(doc_index)]
+infodat2<-infodat[doc_index,]
+saveRDS(infodat2,file=here::here("Data","infosummarydat2.rds"))
+info_fit <- stm(documents = out$documents,
+               vocab=out$vocab, K=K_star,
+               prevalence = ~Party,
+               max.em.its = 5000,
+               data=out$meta,init.type="Spectral")
+saveRDS(info_fit,file=here::here("Data","infosummary_fit.rds"))
+```
+
+```{r info-summary-analyze, message=F, warning=F, eval=F}
+info_fit<-readRDS(file=here::here("Data","infosummary_fit.rds"))
+#top words associated with info
+pdf(file = here::here("Figures","info_topics.pdf"), width = 7, height = 5)
+plot(info_fit,type="summary",labeltype="frex")
+dev.off()
+```
+
+#### Most common topics in the letter
+
+```{r ref-letters-clean, message=F, warning=F, eval=F}
+letterdat<- data[,c("rid","ResponseId","Treatment","party","refugeeletter","refugee_letter_will","refugee_letter_write.x","refugee_letter_write_nonsense","letter_valence_mismatch")] #utilizes RA-coded letter `refugeeletter`
+
+set.seed(123)
+temp<-letterdat
+temp$refugee_letter_write.x[which(temp$refugee_letter_write.x=="")]<-NA
+temp$refugee_letter_write.x[which(temp$refugee_letter_write_nonsense==1)]<-NA
+temp$refugee_letter_write.x[which(temp$letter_valence_mismatch==1)]<-NA
+#(1) Create corpus, then tokens.
+#  * lemmatize strings  
+#  * keep certain compounds
+#  * remove Eng stopwords preset by `quanteda`
+#  * curated further Eng stopwords
+#(2) Create DFM
+#  * trim by feature frequency
+temp$refugee_letter_write_lemmatized<-lemmatize_strings(temp$refugee_letter_write.x,dictionary = lexicon::hash_lemmas)
+corp <- corpus(temp$refugee_letter_write_lemmatized,docvars=data.frame(Treatment=temp$Treatment,WillWriteLetter=ifelse(temp$refugeeletter==1,"Yes support",ifelse(temp$refugeeletter==-1,"Yes, oppose",ifelse(temp$refugeeletter==0,"No",NA))),Party=temp$party))
+
+toks <- quanteda::tokens(corp, remove_punct = TRUE, remove_numbers = TRUE) %>%
+  tokens_remove(stopwords(language="en",source="snowball",simplify=T))%>%
+  tokens_tolower()
+
+#create dfm
+dfm_letter <- quanteda::dfm(toks)
+dfm_letter <- dfm_trim(dfm_letter, min_docfreq = 3, min_termfreq = 3) 
+stm_letter <- convert(dfm_letter, to = "stm") 
+out <- prepDocuments(stm_letter$documents,stm_letter$vocab,stm_letter$meta)
+saveRDS(out,file=here::here("Data","out_letter.rds"))
+#(3) Find K*
+#(4) Estimate model on K*
+set.seed(23)
+#search K
+#need some heldout for this;
+Ktry<-seq(15,20)
+chooseK2<- searchK(out$documents, out$vocab, K = Ktry
+                  ,prevalence = ~Treatment + WillWriteLetter + Party + Treatment*Party + Treatment*WillWriteLetter + WillWriteLetter*Party
+                  , max.em.its = 1000, data=out$meta,init.type="Spectral"
+                  ,heldout.seed=23, proportion=0.25, cores=(detectCores()-3))
+saveRDS(chooseK2,file=here::here("Data","chooseK_letter2.rds"))
+#K*choose based on overlap of top heldout and top exclus
+dd<-data.frame(Ktry=Ktry, heldout=unlist(chooseK2$results$heldout),exclus=unlist(chooseK2$results$exclus),semcoh=unlist(chooseK2$results$semcoh))
+K_star2<-dd[order(-dd$heldout,-dd$exclus), ][1,1]
+
+doc_index<-as.numeric(unlist(str_split(names(out$documents),pattern="text"))) 
+doc_index<-doc_index[!is.na(doc_index)]
+letterdat22<-temp[doc_index,]
+saveRDS(letterdat22,file=here::here("Data","letterdat.rds"))
+letter_fit2 <- stm(documents = out$documents,
+               vocab=out$vocab, K=K_star2,
+               prevalence = ~Treatment + WillWriteLetter + Party + Treatment*Party + Treatment*WillWriteLetter + WillWriteLetter*Party,
+               max.em.its = 5000,
+               data=out$meta,init.type="Spectral")
+saveRDS(letter_fit2,file=here::here("Data","letter_fit.rds"))
+```
+
+
+```{r ref-letters-analyze, eval=F}
+letter_fit<-readRDS(file=here::here("Data", "letter_fit.rds"))
+pdf(file = here::here("Figures","topics.pdf"), width = 7, height = 5)
+plot(letter_fit,labeltype="frex")
+dev.off()
+```
+
+
+# close up
+
+```{r}
+# Close log
+log_close()
+```

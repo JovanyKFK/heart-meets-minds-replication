@@ -1,0 +1,221 @@
+========================================================================= 
+Log Path: /Users/adelinelo/Adeline Research Dropbox/Adeline Lo/Survey Experiment/PSRM PGInfo Paper/Replication/log/Replication.log 
+Program Path: /Users/adelinelo/Adeline Research Dropbox/Adeline Lo/Survey Experiment/PSRM PGInfo Paper/Replication/ReplicationCode.Rmd 
+Working Directory: /Users/adelinelo/Adeline Research Dropbox/Adeline Lo/Survey Experiment/PSRM PGInfo Paper/Replication 
+User Name: adelinelo 
+R Version: 4.4.0 (2024-04-24) 
+Machine: Bernoulli.attlocal.net arm64 
+Operating System: Darwin 21.5.0 Darwin Kernel Version 21.5.0: Tue Apr 26 20:57:23 PDT 2022; root:xnu-8020.121.3~2/RELEASE_ARM64_T8110 
+Base Packages: stats graphics grDevices utils datasets methods base 
+Other Packages: textstem_0.1.4 koRpus.lang.en_0.1-4 koRpus_0.13-8 sylly_0.1-6 procs_1.0.6 reporter_1.4.4 libr_1.3.4 fmtr_1.6.5 sassy_1.2.5 logr_1.3.8 common_1.1.3 car_3.1-2 carData_3.0-5 sandwich_3.1-0 lmtest_0.9-40 zoo_1.8-12 viridis_0.6.5 viridisLite_0.4.2 ggmap_4.0.0 cobalt_4.5.5 dotwhisker_0.8.2 estimatr_1.0.4 stargazer_5.2.3 kableExtra_1.4.0 ggpubr_0.6.0 ggplot2_3.5.1 here_1.0.1 
+Log Start Time: 2024-10-19 16:09:44.747497 
+========================================================================= 
+
+
+NOTE: Log Print Time:  2024-10-19 16:09:45.946642 
+NOTE: Elapsed Time: 1.19873881340027 secs 
+
+========================================================================= 
+Fig 1 plotdata reported 
+========================================================================= 
+
+                Type                         Variable  Coefficient        CI95L
+1           Attitude                      Thermometer -25.10198901 -28.29677493
+2           Attitude                           Burden   2.91063837   2.71463518
+3           Attitude           Lose national identity   2.78975347   2.58368594
+4           Attitude             Increase risk terror   3.23862736   3.04997848
+5  Policy Preference                Increase refugees  -0.31669328  -0.40265102
+6  Policy Preference               Support Muslim ban   1.13241243   1.02337805
+7  Policy Preference         Submit comments to Trump   0.15624773   0.09234943
+8  Policy Preference                  Time to support  -0.73271098  -0.85246279
+9  Policy Preference   Allow refugees to bring family  -0.64379151  -0.86712071
+10 Policy Preference                   More screening   0.42813787   0.35459180
+11 Policy Preference Priority given to women/children   0.18152687   0.05245620
+12          Behavior               Donate pro-refugee  -0.23858952  -0.31942700
+13          Behavior           Donate Refugee Council  -0.22715847  -0.28522775
+14          Behavior                  Donate Heritage   0.01143105  -0.03331051
+          CI95H        CI90L        CI90H
+1  -21.90720309 -27.78292250 -22.42105552
+2    3.10664156   2.74616052   3.07511622
+3    2.99582099   2.61683005   2.96267688
+4    3.42727623   3.08032095   3.39693376
+5   -0.23073553  -0.38882550  -0.24456105
+6    1.24144680   1.04091525   1.22390960
+7    0.22014604   0.10262690   0.20986857
+8   -0.61295918  -0.83320179  -0.63222018
+9   -0.42046230  -0.83120023  -0.45638278
+10   0.50168395   0.36642102   0.48985473
+11   0.31059754   0.07321605   0.28983769
+12  -0.15775204  -0.30642501  -0.17075402
+13  -0.16908918  -0.27588783  -0.17842910
+14   0.05617262  -0.03331051   0.05617262
+
+NOTE: Data frame has 14 rows and 7 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:45.951037 
+NOTE: Elapsed Time: 0.0043950080871582 secs 
+
+========================================================================= 
+Table 2 reported 
+========================================================================= 
+
+ [1] ""                                                                                                                
+ [2] "% Table created by stargazer v.5.2.3 by Marek Hlavac, Social Policy Institute. E-mail: marek.hlavac at gmail.com"
+ [3] "% Date and time: Sat, Oct 19, 2024 - 16:09:46"                                                                   
+ [4] "\\begin{table}[!htbp] \\centering "                                                                              
+ [5] "  \\caption{Effects of Perspective-Getting with Refugee vs. Muslim Refugee Treatments} "                         
+ [6] "  \\label{} "                                                                                                    
+ [7] "\\begin{tabular}{@{\\extracolsep{5pt}}lccc} "                                                                    
+ [8] "\\\\[-1.8ex]\\hline "                                                                                            
+ [9] "\\hline \\\\[-1.8ex] "                                                                                           
+[10] " & \\multicolumn{3}{c}{\\textit{Dependent variable:}} \\\\ "                                                     
+[11] "\\cline{2-4} "                                                                                                   
+[12] "\\\\[-1.8ex] & Thermometer & Refugee Cap & Letter Intent \\\\ "                                                  
+[13] "\\\\[-1.8ex] & (1) & (2) & (3)\\\\ "                                                                             
+[14] "\\hline \\\\[-1.8ex] "                                                                                           
+[15] " Refugee Treatment & 9.01$^{***}$ & 0.48$^{***}$ & 0.15$^{***}$ \\\\ "                                           
+[16] "  & (1.75) & (0.13) & (0.04) \\\\ "                                                                              
+[17] "  & & & \\\\ "                                                                                                   
+[18] " Muslim Refugee Treatment & 9.84$^{***}$ & 0.24$^{*}$ & 0.11$^{***}$ \\\\ "                                      
+[19] "  & (1.72) & (0.13) & (0.04) \\\\ "                                                                              
+[20] "  & & & \\\\ "                                                                                                   
+[21] " Constant & 55.53$^{***}$ & $-$0.07 & $-$0.07$^{**}$ \\\\ "                                                      
+[22] "  & (1.24) & (0.09) & (0.03) \\\\ "                                                                              
+[23] "  & & & \\\\ "                                                                                                   
+[24] "\\hline \\\\[-1.8ex] "                                                                                           
+[25] "Observations & 1,518 & 1,523 & 1,520 \\\\ "                                                                      
+[26] "\\hline "                                                                                                        
+[27] "\\hline \\\\[-1.8ex] "                                                                                           
+[28] "\\textit{Note:}  & \\multicolumn{3}{r}{$^{*}$p$<$0.1; $^{**}$p$<$0.05; $^{***}$p$<$0.01} \\\\ "                  
+[29] "\\end{tabular} "                                                                                                 
+[30] "\\end{table} "                                                                                                   
+
+NOTE: Log Print Time:  2024-10-19 16:09:46.17185 
+NOTE: Elapsed Time: 0.220813035964966 secs 
+
+
+NOTE: Log Print Time:  2024-10-19 16:09:46.804998 
+NOTE: Elapsed Time: 0.633147954940796 secs 
+
+========================================================================= 
+Fig 2 plotdata reported 
+========================================================================= 
+
+          term    estimate  std.error statistic       p.value
+Info      Info  0.51539057 0.01266202 40.703671  0.000000e+00
+PG          PG -0.02392121 0.01009388 -2.369874  1.781424e-02
+PGInfo PG-Info  0.42715096 0.01150303 37.133780 9.104511e-282
+
+NOTE: Data frame has 3 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:46.80798 
+NOTE: Elapsed Time: 0.00298213958740234 secs 
+
+          term  estimate  std.error statistic      p.value
+Info      Info 0.7500043 0.04144573 18.096056 5.654944e-72
+PG          PG 0.4878386 0.05478289  8.904944 6.334113e-19
+PGInfo PG-Info 0.6824874 0.04014251 17.001614 7.157868e-64
+
+NOTE: Data frame has 3 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:46.809408 
+NOTE: Elapsed Time: 0.00142788887023926 secs 
+
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.435935 
+NOTE: Elapsed Time: 0.626527070999146 secs 
+
+========================================================================= 
+Fig 3 plotdata reported 
+========================================================================= 
+
+          term   estimate std.error statistic      p.value
+Info      Info 0.03336121 0.8348945 0.0399586 9.681270e-01
+PG          PG 5.93913441 0.8218985 7.2261168 5.358344e-13
+PGInfo PG-Info 6.54451178 0.7280111 8.9895775 2.963919e-19
+
+NOTE: Data frame has 3 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.439189 
+NOTE: Elapsed Time: 0.00325393676757812 secs 
+
+          term    estimate  std.error statistic     p.value
+Info      Info -0.04349745 0.02404383 -1.809090 0.070468934
+PG          PG  0.06116659 0.02410836  2.537153 0.011191839
+PGInfo PG-Info  0.06695092 0.02162929  3.095382 0.001971377
+
+NOTE: Data frame has 3 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.440726 
+NOTE: Elapsed Time: 0.00153708457946777 secs 
+
+          term     estimate  std.error statistic      p.value
+Info      Info -0.007251159 0.01901569 -0.381325 0.7029707460
+PG          PG  0.063783068 0.01933832  3.298274 0.0009764263
+PGInfo PG-Info  0.062660937 0.01732254  3.617307 0.0002992442
+
+NOTE: Data frame has 3 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.442246 
+NOTE: Elapsed Time: 0.00151991844177246 secs 
+
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.920822 
+NOTE: Elapsed Time: 0.478575944900513 secs 
+
+========================================================================= 
+Fig 4 plotdata reported 
+========================================================================= 
+
+          term    estimate  std.error statistic      p.value
+PGInfo PG-Info -0.08823961 0.01439537 -6.129721 9.535098e-10
+
+NOTE: Data frame has 1 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.923787 
+NOTE: Elapsed Time: 0.00296521186828613 secs 
+
+          term    estimate  std.error statistic    p.value
+PGInfo PG-Info -0.06751687 0.03729431  -1.81038 0.07030171
+
+NOTE: Data frame has 1 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:47.925142 
+NOTE: Elapsed Time: 0.00135493278503418 secs 
+
+
+NOTE: Log Print Time:  2024-10-19 16:09:48.539307 
+NOTE: Elapsed Time: 0.61416506767273 secs 
+
+========================================================================= 
+Fig 5 plotdata reported 
+========================================================================= 
+
+          term  estimate std.error statistic   p.value
+PGInfo PG-Info 0.6053774 0.8191894 0.7389956 0.4599478
+
+NOTE: Data frame has 1 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:48.542636 
+NOTE: Elapsed Time: 0.00332880020141602 secs 
+
+          term    estimate  std.error statistic   p.value
+PGInfo PG-Info 0.005784333 0.02439494  0.237112 0.8125806
+
+NOTE: Data frame has 1 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:48.544144 
+NOTE: Elapsed Time: 0.00150799751281738 secs 
+
+          term     estimate  std.error  statistic  p.value
+PGInfo PG-Info -0.001122131 0.01953349 -0.0574465 0.954192
+
+NOTE: Data frame has 1 rows and 5 columns. 
+
+NOTE: Log Print Time:  2024-10-19 16:09:48.545569 
+NOTE: Elapsed Time: 0.00142502784729004 secs 
+
+========================================================================= 
+Log End Time: 2024-10-19 16:09:53.093632 
+Log Elapsed Time: 0 00:00:08 
+========================================================================= 
