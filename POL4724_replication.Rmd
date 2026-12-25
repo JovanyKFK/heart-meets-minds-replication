@@ -1,0 +1,759 @@
+---
+title: "POL4724 Replication"
+author: "Jo Kim"
+date: "2026-12-22"
+output:
+  html_document:
+    df_print: paged
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+rm(list = ls())
+pacman::p_load(here, ggplot2, ggpubr, estimatr, knitr, dotwhisker, stargazer)
+
+here::i_am("POL4724_replication.Rmd")
+
+data <- readRDS(here::here("Data", "cleandata.rds"))
+
+dir.create(here::here("Figures"), showWarnings = FALSE)
+dir.create(here::here("Tables"), showWarnings = FALSE)
+
+alpha <- 0.05
+knitr::opts_chunk$set(message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "100%")
+```
+
+# Data and sample
+
+I use the authors' cleaned dataset for Study 3, which contains 9406 observations. I verify the sample size and treatment
+indicators and report the realized treatment allocation.
+
+```{r data_validation}
+stopifnot(nrow(data) == 9406)
+stopifnot(all(data$Info == as.integer(data$Treatment == "Info")),
+          all(data$PG == as.integer(data$Treatment == "PG")),
+          all(data$PGInfo == as.integer(data$Treatment == "PGInfo")))
+
+arms <- c("Info", "PG", "PGInfo")
+arm_labels <- c("Info", "PG", "PG-Info")
+critical <- qnorm(1 - alpha / 2)
+
+sample_table <- as.data.frame(table(
+  factor(data$Treatment, levels = c("Control", arms))
+))
+
+names(sample_table) <- c("Treatment", "N")
+sample_table$Percent <- round(100 * sample_table$N / nrow(data), 2)
+
+knitr::kable(sample_table, caption = "Study 3: realized treatment allocation")
+
+write.csv(sample_table, here::here("Tables", "sample_sizes.csv"),
+          row.names = FALSE)
+```
+
+```{r missing_outcomes}
+outcomes <- c("update_refugeevet3",
+              "update_refugeevet2",
+              "refugeethermometer",
+              "refugeecap",
+              "refugeeletter_orig",
+              "refugeeletter")
+
+missing_table <- aggregate(
+  is.na(data[, outcomes]),
+  by = list(Treatment = data$Treatment),
+  FUN = function(x) mean(x) * 100
+)
+
+names(missing_table) <- c(
+  "Treatment", "Correct vetting", "Updated vetting",
+  "Warmth", "Refugee cap", "Letter intent", "Recoded letter"
+)
+
+knitr::kable(missing_table, digits = 2,
+             caption = "Missing outcomes by treatment condition (%)")
+```       
+          
+
+```{r compliance_coding}
+reading_speeds <- c(500, 750, 1000)
+
+# Treatment-specific minimum reading times in seconds
+threshold_info <- 60 * 100 / reading_speeds
+threshold_pg <- 60 * 213 / reading_speeds
+
+# Code treatment receipt under each threshold
+for (r in reading_speeds) {
+  data[[paste0("D_", r)]] <- ifelse(
+    data$Treatment == "Info",
+    as.integer(as.numeric(data$info_timer_Page.Submit) >= 60 * 100 / r),
+    ifelse(
+      data$Treatment == "PG",
+      as.integer(as.numeric(data$pg_timer_Page.Submit) >= 60 * 213 / r),
+      ifelse(data$Treatment == "Control", 0, NA)
+    )
+  )
+}
+
+D_vars <- paste0("D_", reading_speeds)
+
+compliance_table <- data.frame(
+  WPM = reading_speeds,
+  Info_threshold = threshold_info,
+  Info_compliance = 100 * colMeans(data[data$Treatment == "Info", D_vars]),
+  PG_threshold = threshold_pg,
+  PG_compliance = 100 * colMeans(data[data$Treatment == "PG", D_vars]),
+  row.names = NULL
+)
+
+knitr::kable(compliance_table, digits = 2,
+             caption = "Compliance rates under alternative reading thresholds")
+
+write.csv(compliance_table, here::here("Tables", "compliance_rates.csv"),
+          row.names = FALSE)
+```
+
+
+```{r attrition_coding}
+# Respondents who expressed willingness to write a letter
+data$intended <- data$refugeeletter_orig != 0
+
+# Attrition 1: Intended writers who submitted no text
+data$attrition1 <- data$intended &
+  (is.na(data$refugee_letter_write.x) |
+   trimws(data$refugee_letter_write.x) == "")
+
+# Attrition 2: Intended writers who produced no valid letter
+# Use the authors' existing indicator from Table A.34
+data$attrition2 <- data$refugee_letter_write_nonsense == 1
+
+# Verify correspondence with the recoded letter outcome
+stopifnot(all(data$attrition2 ==
+                (data$intended & data$refugeeletter == 0)))
+
+# Attrition counts by treatment condition
+attrition_table <- aggregate(
+  cbind(N = rep(1, nrow(data)),
+        Intended = data$intended,
+        No_text = data$attrition1,
+        No_valid_letter = data$attrition2),
+  by = list(Treatment = data$Treatment),
+  FUN = sum
+)
+
+# Attrition rates among all respondents in each treatment arm
+attrition_table$Attrition1_pct <-
+  100 * attrition_table$No_text / attrition_table$N
+
+attrition_table$Attrition2_pct <-
+  100 * attrition_table$No_valid_letter / attrition_table$N
+
+knitr::kable(attrition_table, digits = 2,
+             caption = "Letter-writing attrition by treatment condition")
+
+write.csv(attrition_table, here::here("Tables", "attrition_rates.csv"),
+          row.names = FALSE)
+```
+
+## Figure 2: Treatment effects on misperception outcomes
+
+```{r Figure2, fig.width=12, fig.height=5, fig.cap="Replication of Figure 2: treatment effects on misperception outcomes."}
+## Plot for Effects on Getting the Vetting Question Correct (update_refugeevet3); update answer: update_refugeevet2
+correct_all_treatment_ols<-estimatr::lm_robust(update_refugeevet3 ~ Info + PG + PGInfo, data = data, se_type="HC1")
+term<-c("Info", "PG","PG-Info")
+estimate<-correct_all_treatment_ols$coefficients[2:4]
+std.error<-correct_all_treatment_ols$std.error[2:4]
+statistic<-correct_all_treatment_ols$statistic[2:4]
+p.value<-correct_all_treatment_ols$p.value[2:4]
+correct_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+
+correct_plot<-dotwhisker::dwplot(correct_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1),color="black") +
+  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Correct Vetting Answer") +
+  scale_x_continuous("Treatment Effect",limits = c(-.05, .6)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+## Plot for Effects on Updating Vetting Answer to Something More Correct
+update_all_treatment_ols<-estimatr::lm_robust(update_refugeevet2 ~ Info + PG + PGInfo, data = data, se_type="HC1")
+term<-c("Info", "PG","PG-Info")
+estimate<-update_all_treatment_ols$coefficients[2:4]
+std.error<-update_all_treatment_ols$std.error[2:4]
+statistic<-update_all_treatment_ols$statistic[2:4]
+p.value<-update_all_treatment_ols$p.value[2:4]
+
+update_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+
+update_plot<-dotwhisker::dwplot(update_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) +
+  theme_bw() + #geom_point(size = 3, shape = 16) +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Update Vetting Answer") +
+  scale_x_continuous("Treatment Effect",limits = c(-.02, 1)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+info_outcome_plots<-ggarrange(correct_plot,update_plot,ncol=2,nrow=1)
+print(info_outcome_plots)
+ggsave(here::here("Figures", "info_outcome_coef_plots.pdf"),
+       info_outcome_plots, width = 12, height = 5, units = "in")
+```
+
+## Figure 3: Treatment effects on inclusion outcomes
+
+```{r Figure3, fig.width=12, fig.height=5, fig.cap="Replication of Figure 3: treatment effects on inclusion outcomes."}
+## Plot for Effects on Thermometer
+thermometer_all_treatment_ols<-estimatr::lm_robust(refugeethermometer ~ Info + PG + PGInfo, data = data, se_type="HC1")
+term<-c("Info", "PG","PG-Info")
+estimate<-thermometer_all_treatment_ols$coefficients[2:4]
+std.error<-thermometer_all_treatment_ols$std.error[2:4]
+statistic<-thermometer_all_treatment_ols$statistic[2:4]
+p.value<-thermometer_all_treatment_ols$p.value[2:4]
+thermometer_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+thermometer_plot<-dotwhisker::dwplot(thermometer_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) +
+  theme_bw() + #geom_point(size = 3, shape = 16) +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Thermometer") +
+  scale_x_continuous("Treatment Effect",limits = c(-3, 8)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+## Plot for Effects on Refugee Cap
+cap_all_treatment_ols<-estimatr::lm_robust(refugeecap ~ Info + PG + PGInfo, data = data, se_type="HC1")
+term<-c("Info", "PG","PG-Info")
+estimate<-cap_all_treatment_ols$coefficients[2:4]
+std.error<-cap_all_treatment_ols$std.error[2:4]
+statistic<-cap_all_treatment_ols$statistic[2:4]
+p.value<-cap_all_treatment_ols$p.value[2:4]
+cap_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+cap_plot<-dotwhisker::dwplot(cap_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) +
+  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Refugee Cap") +
+  scale_x_continuous("Treatment Effect",limits = c(-0.15, 0.15)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+## Plot for Effects on Letter Intention
+letter_all_treatment_ols<-estimatr::lm_robust(refugeeletter_orig ~ Info + PG + PGInfo, data = data, se_type="HC1")
+term<-c("Info", "PG","PG-Info")
+estimate<-letter_all_treatment_ols$coefficients[2:4]
+std.error<-letter_all_treatment_ols$std.error[2:4]
+statistic<-letter_all_treatment_ols$statistic[2:4]
+p.value<-letter_all_treatment_ols$p.value[2:4]
+letter_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+letter_plot<-dotwhisker::dwplot(letter_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) +
+  theme_bw() + #geom_point(size = 3, shape = 16) +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Letter Intent") +
+  scale_x_continuous("Treatment Effect",limits = c(-0.05, 0.12)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+#together
+inclusion_outcome_plots<-ggarrange(thermometer_plot,cap_plot,letter_plot,ncol=3,nrow=1)
+print(inclusion_outcome_plots)
+ggsave(here::here("Figures", "inclusion_outcome_coef_plots.pdf"),
+       inclusion_outcome_plots, width = 12, height = 5, units = "in")
+```
+
+## Treatment effect table: Figures 2 and 3
+
+The following table uses the HC1 coefficients and standard errors from the models above, without refitting or adjusting the models.
+
+```{r main_effect_table}
+rep_estimates <- rbind(correct_plot_data$estimate,
+                       update_plot_data$estimate,
+                       thermometer_plot_data$estimate,
+                       cap_plot_data$estimate,
+                       letter_plot_data$estimate)
+
+rep_se <- rbind(correct_plot_data$std.error,
+                update_plot_data$std.error,
+                thermometer_plot_data$std.error,
+                cap_plot_data$std.error,
+                letter_plot_data$std.error)
+
+replication_table <- data.frame(
+  Outcome = c("Correct vetting", "Vetting category", "Thermometer",
+              "Refugee cap", "Letter intent"),
+  Info = sprintf("%.3f (%.3f)", rep_estimates[, 1], rep_se[, 1]),
+  PG = sprintf("%.3f (%.3f)", rep_estimates[, 2], rep_se[, 2]),
+  "PG-Info" = sprintf("%.3f (%.3f)", rep_estimates[, 3], rep_se[, 3]),
+  check.names = FALSE
+)
+
+knitr::kable(replication_table, row.names = FALSE,
+             caption = "Replication of treatment effects in Figures 2 and 3 (HC1 standard errors in parentheses)")
+write.csv(replication_table, here::here("Tables", "main_effects.csv"),
+          row.names = FALSE)
+```
+
+
+## Figure 4: PG-Info versus Info
+
+```{r Figure4, fig.width=12, fig.height=5, fig.cap="Replication of Figure 4: PG-Info versus Info on misperception outcomes."}
+# PGInfo vs. Info: Correct Vetting Answer
+correct_pginfo_info_ols<-estimatr::lm_robust(update_refugeevet3 ~ PGInfo, data = data[data$Treatment=="Info"|data$Treatment=="PGInfo",],se_type="HC1")
+term<-c("PG-Info")
+estimate<-correct_pginfo_info_ols$coefficients[2]
+std.error<-correct_pginfo_info_ols$std.error[2]
+statistic<-correct_pginfo_info_ols$statistic[2]
+p.value<-correct_pginfo_info_ols$p.value[2]
+pginfo_info_correct_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_info_correct_plot<-dotwhisker::dwplot(pginfo_info_correct_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) +
+  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Correct Vetting Answer") +
+  scale_x_continuous("Treatment Effect",limits = c(-0.5, 0.5)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+# PGInfo vs. Info: Updated Vetting Answer
+update_pginfo_info_ols<-estimatr::lm_robust(update_refugeevet2 ~ PGInfo, data = data[data$Treatment=="Info"|data$Treatment=="PGInfo",],se_type="HC1")
+term<-c("PG-Info")
+estimate<- update_pginfo_info_ols$coefficients[2]
+std.error<- update_pginfo_info_ols$std.error[2]
+statistic<- update_pginfo_info_ols$statistic[2]
+p.value<- update_pginfo_info_ols$p.value[2]
+pginfo_info_update_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_info_update_plot<-dotwhisker::dwplot(pginfo_info_update_plot_data, dot_args = list(size = 2.5),whisker_args = list(size = 1)) +
+  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) +
+  ggtitle("Updated Vetting Answer") +
+  scale_x_continuous("Treatment Effect",limits = c(-0.5, 0.5)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+info_interact_plots<-ggarrange(pginfo_info_correct_plot,pginfo_info_update_plot,ncol=2,nrow=1)
+print(info_interact_plots)
+ggsave(here::here("Figures", "info_interact_coef_plots.pdf"),
+       info_interact_plots, width = 12, height = 5, units = "in")
+```
+
+## Figure 5: PG-Info versus PG
+
+```{r Figure5, fig.width=12, fig.height=5, fig.cap="Replication of Figure 5: PG-Info versus PG on inclusion outcomes."}
+# PGInfo vs. PG: Thermometer
+thermometer_pginfo_pg_ols<-estimatr::lm_robust(refugeethermometer ~ PGInfo, data = data[data$Treatment=="PG"|data$Treatment=="PGInfo",], se_type="HC1")
+term<-c("PG-Info")
+estimate<-thermometer_pginfo_pg_ols$coefficients[2]
+std.error<-thermometer_pginfo_pg_ols$std.error[2]
+statistic<-thermometer_pginfo_pg_ols$statistic[2]
+p.value<-thermometer_pginfo_pg_ols$p.value[2]
+pginfo_pg_therm_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_pg_therm_plot<-dotwhisker::dwplot(pginfo_pg_therm_plot_data, dot_args = list(size = 2.5)
+  ,whisker_args = list(size = 1)) + theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) + ggtitle("Thermometer") +
+  scale_x_continuous("Treatment Effect",limits = c(-3, 3)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+# PGInfo vs. PG: Cap
+cap_pginfo_pg_ols<-estimatr::lm_robust(refugeecap ~ PGInfo, data = data[data$Treatment=="PG"|data$Treatment=="PGInfo",], se_type="HC1")
+term<-c("PG-Info")
+estimate<-cap_pginfo_pg_ols$coefficients[2]
+std.error<-cap_pginfo_pg_ols$std.error[2]
+statistic<-cap_pginfo_pg_ols$statistic[2]
+p.value<-cap_pginfo_pg_ols$p.value[2]
+pginfo_pg_cap_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_pg_cap_plot<-dotwhisker::dwplot(pginfo_pg_cap_plot_data, dot_args = list(size = 2.5)
+  ,whisker_args = list(size = 1)) +  theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) + ggtitle("Refugee Cap") +
+  scale_x_continuous("Treatment Effect",limits = c(-.1, .1)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+# PGInfo vs. PG: Letter Intent
+letter_pginfo_pg_ols<-estimatr::lm_robust(refugeeletter_orig ~ PGInfo, data = data[data$Treatment=="PG"|data$Treatment=="PGInfo",], se_type="HC1")
+term<-c("PG-Info")
+estimate<-letter_pginfo_pg_ols$coefficients[2]
+std.error<-letter_pginfo_pg_ols$std.error[2]
+statistic<-letter_pginfo_pg_ols$statistic[2]
+p.value<-letter_pginfo_pg_ols$p.value[2]
+pginfo_pg_letter_plot_data<-data.frame(term,estimate,std.error,statistic,p.value)
+pginfo_pg_letter_plot<-dotwhisker::dwplot(pginfo_pg_letter_plot_data, dot_args = list(size = 2.5)
+  ,whisker_args = list(size = 1)) + theme_bw() +
+  geom_vline(xintercept = 0, colour = "black", linetype = 2) + ggtitle("Letter Intent") +
+  scale_x_continuous("Treatment Effect",limits = c(-.1, .1)) + theme(panel.spacing = grid::unit(1, "lines")) +
+  theme(plot.title = element_text(size=16),axis.title=element_text(size=16),legend.position="none",
+        axis.text.x=element_text(size=16,color="black"),
+        axis.text.y=element_text(size=16,color="black")) + scale_color_manual(values=c("black"))
+
+pg_interact_plots<-ggarrange(pginfo_pg_therm_plot,pginfo_pg_cap_plot,pginfo_pg_letter_plot,ncol=3,nrow=1)
+print(pg_interact_plots)
+ggsave(here::here("Figures", "pg_interact_coef_plots.pdf"),
+       pg_interact_plots, width = 12, height = 5, units = "in")
+```
+
+## Treatment effect table: Figures 4 and 5
+
+```{r combined_treatment_table}
+comparison_data <- rbind(pginfo_info_correct_plot_data,
+                         pginfo_info_update_plot_data,
+                         pginfo_pg_therm_plot_data,
+                         pginfo_pg_cap_plot_data,
+                         pginfo_pg_letter_plot_data)
+
+comparison_table <- data.frame(
+  Outcome = c("Correct vetting", "Vetting category", "Thermometer",
+              "Refugee cap", "Letter intent"),
+  Comparison = c(rep("PG-Info vs. Info", 2), rep("PG-Info vs. PG", 3)),
+  Estimate = comparison_data$estimate,
+  SE = comparison_data$std.error,
+  P_value = comparison_data$p.value
+)
+
+knitr::kable(comparison_table, digits = 3, row.names = FALSE,
+             caption = "Replication of active-treatment comparisons in Figures 4 and 5")
+write.csv(comparison_table, here::here("Tables", "active_treatment_comparisons.csv"),
+          row.names = FALSE)
+```
+
+## Supplementary Table A.33: Recoded letter-writing outcome
+
+This is the original supplementary specification and table, retaining the authors' coding of no letter or invalid letter as zero. It provides the benchmark for the attrition bounds.
+
+```{r TableA.33, results='asis'}
+letter<-lm(refugeeletter ~ Info + PG + PGInfo, data = data )
+
+stargazer(letter, se = starprep(letter), type="latex" ,title="H2: PG Treatment Versus Control Group"
+          ,dep.var.labels = c("Refugee Letter Recoded")
+          ,covariate.labels = c("Info Treatment","PG Treatment","PG-Info Treatment","Constant")
+          ,digits=2, keep.stat = c("n")
+          )
+```
+
+# Additional analysis: Noncompliance
+
+I estimate the CACE separately for Info versus Control and PG versus Control, using the five original outcomes and the three previously defined receipt indicators. Random assignment instruments for treatment receipt. With one endogenous treatment indicator and one binary instrument, the IV coefficient equals the Wald ratio of the ITT to the first stage.
+
+```{r cace_estimation}
+cace_outcomes <- outcomes[1:5]
+cace_labels <- replication_table$Outcome
+cace_arms <- c("Info", "PG")
+
+cace_results <- data.frame()
+
+for (a in cace_arms) {
+  arm_index <- match(a, arms)
+  eligible <- data$Treatment %in% c("Control", a)
+
+  for (j in seq_along(cace_outcomes)) {
+    for (r in reading_speeds) {
+
+      # Use the same available-outcome sample for both IV stages.
+      iv_data <- data.frame(
+        Y = data[[cace_outcomes[j]]][eligible],
+        Z = as.integer(data$Treatment[eligible] == a),
+        D = data[[paste0("D_", r)]][eligible]
+      )
+
+      iv_data <- iv_data[complete.cases(iv_data), ]
+      stopifnot(all(iv_data$D[iv_data$Z == 0] == 0))
+
+      # Wald denominator: ITT effect on treatment receipt.
+      itt_D <- mean(iv_data$D[iv_data$Z == 1]) -
+               mean(iv_data$D[iv_data$Z == 0])
+
+      # IV/2SLS gives the same point estimate as ITT / ITT_D,
+      # while accounting for estimation of the first stage.
+      cace_model <- estimatr::iv_robust(
+        Y ~ D | Z, data = iv_data, se_type = "HC1"
+      )
+
+      itt_Y <- rep_estimates[j, arm_index]
+      itt_SE <- rep_se[j, arm_index]
+
+      # Check that the IV coefficient equals the Wald ratio.
+      stopifnot(abs(cace_model$coefficients["D"] - itt_Y / itt_D) < 1e-7)
+
+      cace_results <- rbind(cace_results, data.frame(
+        Treatment = a,
+        Outcome = cace_labels[j],
+        WPM = r,
+        N = nrow(iv_data),
+        ITT = itt_Y,
+        ITT_SE = itt_SE,
+        ITT_D = itt_D,
+        CACE = unname(cace_model$coefficients["D"]),
+        CACE_SE = unname(cace_model$std.error["D"]),
+        CACE_p = unname(cace_model$p.value["D"])
+      ))
+    }
+  }
+}
+
+# Save numerical estimates without printing the full 30-row dataset.
+write.csv(cace_results, here::here("Tables", "cace_results.csv"),
+          row.names = FALSE)
+```
+
+## ITT and compliance-adjusted estimates
+
+```{r cace_table}
+baseline <- subset(cace_results, WPM == reading_speeds[1])
+
+cace_table <- data.frame(
+  Treatment = baseline$Treatment,
+  Outcome = baseline$Outcome,
+  ITT = sprintf("%.3f (%.3f)", baseline$ITT, baseline$ITT_SE),
+  check.names = FALSE
+)
+
+for (r in reading_speeds) {
+  rows <- subset(cace_results, WPM == r)
+
+  stopifnot(identical(rows$Treatment, baseline$Treatment),
+            identical(rows$Outcome, baseline$Outcome))
+
+  cace_table[[paste0("CACE (", r, " wpm)")]] <-
+    sprintf("%.3f (%.3f)", rows$CACE, rows$CACE_SE)
+}
+
+knitr::kable(cace_table, row.names = FALSE,
+             caption = "Original ITT and CACE estimates under alternative reading thresholds (HC1 standard errors in parentheses)")
+
+write.csv(cace_table, here::here("Tables", "cace_table.csv"),
+          row.names = FALSE)
+```
+
+The ITT estimates and their robust standard errors are retained from the original four-arm regressions. The CACE standard errors are computed by pairwise HC1 robust instrumental-variables regression rather than by treating the estimated compliance rate as fixed. Because a small number of respondents have missing outcomes, the first stage is estimated on the same available-outcome sample as the IV regression and may differ slightly from the full-arm descriptive compliance rate. The CACE interpretation is conditional on accurate proxy receipt, one-sided noncompliance, excludability, and the usual randomized-design assumptions.
+
+
+# Additional analysis: Letter-writing attrition
+
+I restrict the analysis to PG versus Control and use the authors' recoded letter-writing outcome from Table A.33. Under each attrition definition, I retain all respondents in the two randomized arms and replace only the outcomes classified as missing with their worst-case values.
+
+```{r attrition_bounds}
+# Use the two noncompletion indicators constructed earlier.
+bounds_data <- subset(data, Treatment %in% c("Control", "PG"),
+                      select = c(Treatment, refugeeletter, attrition1, attrition2))
+
+treated <- bounds_data$Treatment == "PG"
+control <- bounds_data$Treatment == "Control"
+stopifnot(nrow(bounds_data) == 4776,
+          all(!is.na(bounds_data)),
+          all(bounds_data$refugeeletter %in% c(-1, 0, 1)),
+          all(!bounds_data$attrition1 | bounds_data$attrition2))
+
+# Retain the original A.33 ITT coefficient and robust standard error.
+letter_itt <- unname(coef(letter)["PG"])
+letter_se <- unname(starprep(letter)[[1]][match("PG", names(coef(letter)))])
+
+# Verify the original regression contrast equals the difference in means.
+stopifnot(abs(letter_itt -
+              (mean(bounds_data$refugeeletter[treated]) -
+               mean(bounds_data$refugeeletter[control]))) < 1e-7)
+
+attrition_vars <- c("attrition1", "attrition2")
+attrition_labels <- c("Narrow: No text", "Broad: No valid letter")
+
+attrition_results <- data.frame()
+
+for (j in seq_along(attrition_vars)) {
+  missing_letter <- bounds_data[[attrition_vars[j]]]
+
+  # Copy the original outcome; do not overwrite it.
+  Y_lower <- bounds_data$refugeeletter
+  Y_upper <- bounds_data$refugeeletter
+
+  # Lower bound: least favorable outcome for PG, most favorable for Control.
+  Y_lower[missing_letter & treated] <- -1
+  Y_lower[missing_letter & control] <- 1
+
+  # Upper bound: reverse the assignments.
+  Y_upper[missing_letter & treated] <- 1
+  Y_upper[missing_letter & control] <- -1
+
+  lower <- mean(Y_lower[treated]) - mean(Y_lower[control])
+  upper <- mean(Y_upper[treated]) - mean(Y_upper[control])
+
+  attrition_results <- rbind(attrition_results, data.frame(
+    Definition = attrition_labels[j],
+    ITT = letter_itt,
+    ITT_SE = letter_se,
+    Lower = lower,
+    Upper = upper
+  ))
+}
+
+stopifnot(all(attrition_results$Lower <= attrition_results$ITT),
+          all(attrition_results$Upper >= attrition_results$ITT))
+
+write.csv(attrition_results, here::here("Tables", "attrition_bounds.csv"),
+          row.names = FALSE)
+```
+
+## Original ITT and worst-case attrition bounds
+
+```{r attrition_bounds_table}
+bounds_table <- data.frame(
+  Definition = attrition_results$Definition,
+  "Original ITT (SE)" = sprintf("%.3f (%.3f)", attrition_results$ITT,
+                               attrition_results$ITT_SE),
+  "Lower bound" = sprintf("%.3f", attrition_results$Lower),
+  "Upper bound" = sprintf("%.3f", attrition_results$Upper),
+  check.names = FALSE
+)
+
+knitr::kable(bounds_table, row.names = FALSE,
+             caption = "Worst-case letter-outcome bounds: PG versus Control")
+```
+
+The bounds quantify uncertainty about the hypothetical signed letter outcome under alternative definitions of noncompletion. They are identification (sensitivity) bounds, not sampling confidence intervals. Respondents who declined to write retain the observed zero outcome. No noncompliance adjustment is applied.
+
+
+```{r compliance_plot, fig.width=10, fig.height=8}
+# Original ITT estimates
+itt_plot_data <- subset(cace_results, WPM == reading_speeds[1])
+
+itt_plot_data <- data.frame(
+  Treatment = itt_plot_data$Treatment,
+  Outcome = itt_plot_data$Outcome,
+  Method = "Original ITT",
+  Estimate = itt_plot_data$ITT,
+  SE = itt_plot_data$ITT_SE
+)
+
+# Compliance-adjusted estimates
+cace_plot_data <- data.frame(
+  Treatment = cace_results$Treatment,
+  Outcome = cace_results$Outcome,
+  Method = paste0("CACE: ", cace_results$WPM, " wpm"),
+  Estimate = cace_results$CACE,
+  SE = cace_results$CACE_SE
+)
+
+compliance_plot_data <- rbind(itt_plot_data, cace_plot_data)
+
+compliance_plot_data$Lower <-
+  compliance_plot_data$Estimate - critical * compliance_plot_data$SE
+
+compliance_plot_data$Upper <-
+  compliance_plot_data$Estimate + critical * compliance_plot_data$SE
+
+compliance_plot_data$Outcome <- factor(
+  compliance_plot_data$Outcome,
+  levels = cace_labels
+)
+
+compliance_plot_data$Treatment <- factor(
+  compliance_plot_data$Treatment,
+  levels = c("PG", "Info"),
+  labels = c("PG vs. Control", "Info vs. Control")
+)
+
+compliance_plot_data$Method <- factor(
+  compliance_plot_data$Method,
+  levels = c("Original ITT", "CACE: 500 wpm",
+             "CACE: 750 wpm", "CACE: 1000 wpm")
+)
+
+compliance_plot <- ggplot(
+  compliance_plot_data,
+  aes(x = Treatment, y = Estimate, color = Method)
+) +
+  geom_hline(yintercept = 0, linetype = 2, color = "black") +
+  geom_pointrange(
+    aes(ymin = Lower, ymax = Upper),
+    position = position_dodge(width = 0.75),
+    linewidth = 0.7
+  ) +
+  facet_wrap(~ Outcome, scales = "free_x", ncol = 2) +
+  coord_flip() +
+  scale_color_manual(values = c(
+    "Original ITT" = "black",
+    "CACE: 500 wpm" = "#0072B2",
+    "CACE: 750 wpm" = "#D55E00",
+    "CACE: 1000 wpm" = "#009E73"
+  )) +
+  labs(
+    x = NULL,
+    y = "Estimated treatment effect",
+    color = NULL
+  ) +
+  theme_bw(base_size = 12) +
+  theme(
+    legend.position = "bottom",
+    strip.background = element_blank(),
+    strip.text = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+print(compliance_plot)
+
+ggsave(here::here("Figures", "compliance_coef_plot.pdf"),
+       compliance_plot, width = 10, height = 8)
+```
+
+
+```{r attrition_plot, fig.width=9, fig.height=4}
+attrition_plot_data <- data.frame(
+  Method = c("Original ITT (95% CI)",
+             "Narrow attrition",
+             "Broad attrition"),
+  Estimate = c(letter_itt, NA, NA),
+  Lower = c(
+    letter_itt - critical * letter_se,
+    attrition_results$Lower
+  ),
+  Upper = c(
+    letter_itt + critical * letter_se,
+    attrition_results$Upper
+  )
+)
+
+attrition_plot_data$Method <- factor(
+  attrition_plot_data$Method,
+  levels = c("Broad attrition",
+             "Narrow attrition",
+             "Original ITT (95% CI)")
+)
+
+attrition_plot <- ggplot(
+  attrition_plot_data,
+  aes(x = Method, color = Method)
+) +
+  geom_hline(yintercept = 0, linetype = 2, color = "black") +
+  geom_errorbar(
+    aes(ymin = Lower, ymax = Upper),
+    width = 0.15,
+    linewidth = 1
+  ) +
+  geom_point(
+    data = subset(attrition_plot_data, !is.na(Estimate)),
+    aes(y = Estimate),
+    size = 3
+  ) +
+  coord_flip() +
+  scale_color_manual(values = c(
+    "Original ITT (95% CI)" = "black",
+    "Narrow attrition" = "#0072B2",
+    "Broad attrition" = "#D55E00"
+  )) +
+  labs(
+    x = NULL,
+    y = "Estimated treatment effect",
+    subtitle = "PG versus Control"
+  ) +
+  theme_bw(base_size = 12) +
+  theme(
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+
+print(attrition_plot)
+
+ggsave(here::here("Figures", "attrition_bounds_plot.pdf"),
+       attrition_plot, width = 9, height = 4)
+```
